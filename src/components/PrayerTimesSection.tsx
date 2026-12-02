@@ -33,6 +33,7 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [sourceType, setSourceType] = useState<'bahrain-official' | 'api-bahrain-gulf' | 'api' | 'cached-api' | 'fallback'>('api');
   const [timeZone, setTimeZone] = useState<string | undefined>(undefined);
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const getPrayerDisplayName = (pName: string, arName: string) => {
     if (!isEn) return arName;
@@ -66,6 +67,21 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
       setCurrentTime(new Date());
     }, 1000);
     return () => clearInterval(interval);
+  }, []);
+
+  // Refresh from the online source after a reasonable interval, when the app
+  // returns to the foreground, and immediately after connectivity is restored.
+  // The prayer calculator still falls back to the local calculation offline.
+  useEffect(() => {
+    const refresh = () => setRefreshTick((value) => value + 1);
+    const interval = window.setInterval(refresh, 15 * 60 * 1000);
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(interval);
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, []);
 
   // Fetch / compute prayer times whenever country, city, calculationMethod, or date changes
@@ -202,7 +218,7 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
     return () => {
       isMounted = false;
     };
-  }, [selectedCountry, selectedCity, settings.calculationMethod, settings.madhhab, settings.prayerOffsets, settings.highLatitudeRule, settings.latitude, settings.longitude, currentTime.toDateString()]);
+  }, [selectedCountry, selectedCity, settings.calculationMethod, settings.madhhab, settings.prayerOffsets, settings.highLatitudeRule, settings.latitude, settings.longitude, currentTime.toDateString(), refreshTick]);
 
   // Keep the visible countdown moving every second without reloading prayer data.
   useEffect(() => {

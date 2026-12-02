@@ -491,8 +491,23 @@ export default function App() {
       }
     };
 
-    loadAndSchedule().catch((error) => console.warn('تعذر جدولة الإشعارات المحلية:', error));
-    return () => { cancelled = true; };
+    const refreshSchedule = () => {
+      loadAndSchedule().catch((error) => console.warn('تعذر تحديث جدولة مواقيت الصلاة:', error));
+    };
+    refreshSchedule();
+    const interval = window.setInterval(refreshSchedule, 15 * 60 * 1000);
+    const onOnline = () => refreshSchedule();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshSchedule();
+    };
+    window.addEventListener('online', onOnline);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+      window.removeEventListener('online', onOnline);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [settings.country, settings.city, settings.calculationMethod, settings.madhhab, settings.prayerOffsets, settings.highLatitudeRule, settings.latitude, settings.longitude, settings.adhanReminder, settings.azkarReminder, settings.morningAzkarReminder, settings.eveningAzkarReminder, settings.prePrayerReminder, settings.prePrayerMinutes, settings.preIqamaMinutes, settings.iqamaReminder, settings.iqamaMinutes, settings.fridayKahfReminder, settings.tahajjudReminder]);
 
   // Daily Adhan & Prayer Times background checker
