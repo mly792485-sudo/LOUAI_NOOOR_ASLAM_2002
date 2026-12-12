@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { lazy, Suspense, useState, useEffect, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
   Sun, 
@@ -56,31 +56,31 @@ import { AppSettings } from './types';
 import { getAccuratePrayerTimes, findCountryAndCity, PRAYER_COUNTRIES } from './data/prayerCities';
 import { formatTime12 } from './utils/formatTime';
 import SettingsModal from './components/SettingsModal';
-import QuranSection from './components/QuranSection';
-import TasbihSection from './components/TasbihSection';
-import AzkarSection from './components/AzkarSection';
-import QiblaSection from './components/QiblaSection';
-import PrayerTimesSection from './components/PrayerTimesSection';
-import KhatmaSection from './components/KhatmaSection';
-import HadithSection from './components/HadithSection';
-import IslamicLibrarySection from './components/IslamicLibrarySection';
-import AIChatSection from './components/AIChatSection';
-import RuqyahSection from './components/RuqyahSection';
+const QuranSection = lazy(() => import('./components/QuranSection'));
+const TasbihSection = lazy(() => import('./components/TasbihSection'));
+const AzkarSection = lazy(() => import('./components/AzkarSection'));
+const QiblaSection = lazy(() => import('./components/QiblaSection'));
+const PrayerTimesSection = lazy(() => import('./components/PrayerTimesSection'));
+const KhatmaSection = lazy(() => import('./components/KhatmaSection'));
+const HadithSection = lazy(() => import('./components/HadithSection'));
+const IslamicLibrarySection = lazy(() => import('./components/IslamicLibrarySection'));
+const AIChatSection = lazy(() => import('./components/AIChatSection'));
+const RuqyahSection = lazy(() => import('./components/RuqyahSection'));
 import VisualAdhanModal from './components/VisualAdhanModal';
 import VerseOfTheDay from './components/VerseOfTheDay';
 import { PrivacyPolicyModal } from './components/PrivacyPolicyModal';
-import EhsanIslamicPlatformSection from './components/EhsanIslamicPlatformSection';
+const EhsanIslamicPlatformSection = lazy(() => import('./components/EhsanIslamicPlatformSection'));
 import WelcomeSplashScreen from './components/WelcomeSplashScreen';
 import MakkahLiveRadioPlayer from './components/MakkahLiveRadioPlayer';
 import UnifiedSearchFavoritesModal from './components/UnifiedSearchFavoritesModal';
-import DailyWorshipSection from './components/DailyWorshipSection';
-import IslamicCalendarSection from './components/IslamicCalendarSection';
-import ZakatCalculatorSection from './components/ZakatCalculatorSection';
+const DailyWorshipSection = lazy(() => import('./components/DailyWorshipSection'));
+const IslamicCalendarSection = lazy(() => import('./components/IslamicCalendarSection'));
+const ZakatCalculatorSection = lazy(() => import('./components/ZakatCalculatorSection'));
 import OriginalOnboardingWizard from './components/OriginalOnboardingWizard';
 import AccountModal from './components/AccountModal';
-import ProfileSection from './components/ProfileSection';
-import KnowledgeSection from './components/KnowledgeSection';
-import InteractiveLearningSection from './components/InteractiveLearningSection';
+const ProfileSection = lazy(() => import('./components/ProfileSection'));
+const KnowledgeSection = lazy(() => import('./components/KnowledgeSection'));
+const InteractiveLearningSection = lazy(() => import('./components/InteractiveLearningSection'));
 import { getAppDistributionUrl } from './services/appDistribution';
 import { ISLAMIC_AVATARS } from './assets/avatars';
 import { requestAllPermissions, scheduleAllNativeNotifications, checkPermissionsStatus, NativePrayerScheduleDay } from './utils/nativeNotifications';
@@ -276,6 +276,9 @@ export default function App() {
       adhanReminder: true,
       visualAdhanAlert: true,
       azkarReminder: true,
+      iqamaReminder: true,
+      iqamaMinutes: 10,
+      iqamaOffsets: {},
       preIqamaMinutes: 5,
       soundEnabled: true,
       customAdhanSound: 'default',
@@ -304,13 +307,6 @@ export default function App() {
           modified = true;
         }
         const finalSettings = { ...defaults, ...parsed };
-        // Older builds used BahrainOfficial as an implicit automatic profile.
-        // Migrate that legacy default to the explicit Auto mode so a selected
-        // method is never silently replaced when the user travels.
-        if (finalSettings.calculationMethod === 'BahrainOfficial') {
-          finalSettings.calculationMethod = 'Auto';
-          modified = true;
-        }
         if (!finalSettings.selectedAdhanVoice) {
           finalSettings.selectedAdhanVoice = 'makkah-ali-mulla';
           modified = true;
@@ -497,18 +493,21 @@ export default function App() {
     refreshSchedule();
     const interval = window.setInterval(refreshSchedule, 15 * 60 * 1000);
     const onOnline = () => refreshSchedule();
+    const onPermissionChanged = () => refreshSchedule();
     const onVisible = () => {
       if (document.visibilityState === 'visible') refreshSchedule();
     };
     window.addEventListener('online', onOnline);
+    window.addEventListener('noor-refresh-prayer-schedule', onPermissionChanged);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       cancelled = true;
       window.clearInterval(interval);
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('noor-refresh-prayer-schedule', onPermissionChanged);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [settings.country, settings.city, settings.calculationMethod, settings.madhhab, settings.prayerOffsets, settings.highLatitudeRule, settings.latitude, settings.longitude, settings.adhanReminder, settings.azkarReminder, settings.morningAzkarReminder, settings.eveningAzkarReminder, settings.prePrayerReminder, settings.prePrayerMinutes, settings.preIqamaMinutes, settings.iqamaReminder, settings.iqamaMinutes, settings.fridayKahfReminder, settings.tahajjudReminder]);
+  }, [settings.country, settings.city, settings.calculationMethod, settings.madhhab, settings.prayerOffsets, settings.highLatitudeRule, settings.latitude, settings.longitude, settings.adhanReminder, settings.azkarReminder, settings.morningAzkarReminder, settings.eveningAzkarReminder, settings.prePrayerReminder, settings.prePrayerMinutes, settings.preIqamaMinutes, settings.iqamaReminder, settings.iqamaMinutes, settings.iqamaOffsets, settings.fridayKahfReminder, settings.tahajjudReminder]);
 
   // Daily Adhan & Prayer Times background checker
   useEffect(() => {
@@ -653,7 +652,7 @@ export default function App() {
     checkPrayerTimes();
     const interval = setInterval(checkPrayerTimes, 30000);
     return () => clearInterval(interval);
-  }, [settings.city, settings.country, settings.calculationMethod, settings.madhhab, settings.prayerOffsets, settings.highLatitudeRule, settings.adhanReminder, settings.visualAdhanAlert, settings.soundEnabled, settings.selectedAdhanVoice, settings.prePrayerReminder, settings.prePrayerMinutes, settings.preIqamaMinutes, settings.iqamaReminder, settings.iqamaMinutes, settings.fridayKahfReminder, settings.tahajjudReminder]);
+  }, [settings.city, settings.country, settings.calculationMethod, settings.madhhab, settings.prayerOffsets, settings.highLatitudeRule, settings.adhanReminder, settings.visualAdhanAlert, settings.soundEnabled, settings.selectedAdhanVoice, settings.prePrayerReminder, settings.prePrayerMinutes, settings.preIqamaMinutes, settings.iqamaReminder, settings.iqamaMinutes, settings.iqamaOffsets, settings.fridayKahfReminder, settings.tahajjudReminder]);
 
   // Sync settings and apply dark theme
   useEffect(() => {
@@ -776,8 +775,7 @@ export default function App() {
       const granted = await requestAllPermissions();
       if (granted) {
         setNotificationStatus(settings.language === 'en' ? 'Enabled Successfully ✅' : 'مفعلة بنجاح ✅');
-        const { computedPrayers } = getNextPrayerInfo();
-        await scheduleAllNativeNotifications(computedPrayers, settings);
+        window.dispatchEvent(new Event('noor-refresh-prayer-schedule'));
       } else {
         setNotificationStatus(settings.language === 'en' ? 'Denied ❌' : 'مرفوضة ❌');
       }
@@ -839,8 +837,11 @@ export default function App() {
       }
     };
 
-    void requestAllPermissions();
-    void refreshLocation(true);
+    // Do not open native permission prompts on app launch. Location is requested
+    // from the onboarding/Qibla flow, and notifications from the explicit
+    // notification settings action. Here we only refresh an already-granted
+    // location permission in the background.
+    void refreshLocation(false);
     const refreshTimer = window.setInterval(() => { void refreshLocation(false); }, 30 * 60 * 1000);
     const onVisible = () => { if (document.visibilityState === 'visible') void refreshLocation(false); };
     document.addEventListener('visibilitychange', onVisible);
@@ -1695,7 +1696,9 @@ export default function App() {
                   transition={{ duration: 0.18 }}
                   className="w-full"
                 >
-                  {currentActiveComponent}
+                  <Suspense fallback={<div className="flex min-h-40 items-center justify-center rounded-3xl border border-emerald-500/15 bg-white/5 p-8 text-sm font-bold text-emerald-200">جارٍ تحميل القسم…</div>}>
+                    {currentActiveComponent}
+                  </Suspense>
                 </motion.div>
               </AnimatePresence>
             </motion.div>

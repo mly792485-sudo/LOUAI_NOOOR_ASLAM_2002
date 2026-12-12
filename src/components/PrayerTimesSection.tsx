@@ -9,6 +9,7 @@ import { AppSettings, PrayerTime, PrayerStatus } from '../types';
 import { PRAYER_COUNTRIES, getAccuratePrayerTimes } from '../data/prayerCities';
 import { formatTime12 } from '../utils/formatTime';
 import { safeStorage } from '../utils/safeStorage';
+import { getIqamaMinutes } from '../utils/prayerSchedule';
 
 interface PrayerTimesSectionProps {
   settings: AppSettings;
@@ -16,6 +17,13 @@ interface PrayerTimesSectionProps {
   onTriggerAdhanPreview?: (prayerName?: string) => void;
   isEn?: boolean;
 }
+
+const getLocalDateKey = (date = new Date()) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
 
 export default function PrayerTimesSection({ settings, onUpdateSettings, onTriggerAdhanPreview, isEn: isEnProp }: PrayerTimesSectionProps) {
   const isEn = isEnProp ?? settings.language === 'en';
@@ -31,9 +39,10 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
   const [showWeek, setShowWeek] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [sourceType, setSourceType] = useState<'bahrain-official' | 'api-bahrain-gulf' | 'api' | 'cached-api' | 'fallback'>('api');
+  const [sourceType, setSourceType] = useState<'bahrain-official' | 'bahrain-method-calculation' | 'api-bahrain-gulf' | 'api' | 'cached-api' | 'local-calculation' | 'fallback'>('api');
   const [timeZone, setTimeZone] = useState<string | undefined>(undefined);
   const [refreshTick, setRefreshTick] = useState(0);
+  const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
 
   const getPrayerDisplayName = (pName: string, arName: string) => {
     if (!isEn) return arName;
@@ -50,7 +59,7 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
 
   // Todays prayer tracker checklist state
   const [todayChecklist, setTodayChecklist] = useState<PrayerStatus['prayers']>(() => {
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateKey();
     const stored = safeStorage.getItem(`prayer_checklist_${todayStr}`);
     return stored ? JSON.parse(stored) : { fajr: false, sunrise: false, dhuhr: false, asr: false, maghrib: false, isha: false };
   });
@@ -112,8 +121,9 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
       } else {
         setHijriDateStr('');
       }
-      setSourceType(res.source as 'bahrain-official' | 'api-bahrain-gulf' | 'api' | 'cached-api' | 'fallback');
+      setSourceType(res.source as 'bahrain-official' | 'bahrain-method-calculation' | 'api-bahrain-gulf' | 'api' | 'cached-api' | 'local-calculation' | 'fallback');
       setTimeZone(res.timeZone);
+      setLastUpdatedAt(new Date());
 
       const times = res.times;
       setAdditionalTimes(res.additionalTimes || {});
@@ -260,7 +270,7 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
     };
     setTodayChecklist(updated);
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = getLocalDateKey();
     safeStorage.setItem(`prayer_checklist_${todayStr}`, JSON.stringify(updated));
 
     if (settings.soundEnabled && updated[key]) {
@@ -308,6 +318,12 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
                 <span>{hijriDateStr || (isEn ? 'Loading...' : 'جارِ التحميل...')}</span>
               </span>
             </div>
+            {lastUpdatedAt && (
+              <span className="mt-1 block text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                {isEn ? `Updated ${lastUpdatedAt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}` : `آخر تحديث ${lastUpdatedAt.toLocaleTimeString('ar-BH', { hour: '2-digit', minute: '2-digit' })}`}
+                {timeZone ? ` · ${timeZone}` : ''}
+              </span>
+            )}
           </div>
         </div>
 
@@ -315,7 +331,9 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
           <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[10px] font-extrabold ${
             sourceType === 'bahrain-official'
               ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60'
-              : sourceType === 'api-bahrain-gulf' || sourceType === 'api' || sourceType === 'cached-api'
+              : sourceType === 'bahrain-method-calculation'
+                ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60'
+                : sourceType === 'api-bahrain-gulf' || sourceType === 'api' || sourceType === 'cached-api'
                 ? 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60'
                 : 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-950 dark:text-slate-300 dark:border-slate-800'
           }`}>
@@ -323,9 +341,11 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
             <span>
               {sourceType === 'bahrain-official'
                 ? (isEn ? 'Bahrain Official Calendar' : 'التقويم البحريني الرسمي')
+                : sourceType === 'bahrain-method-calculation'
+                  ? (isEn ? 'Bahrain calendar method (local estimate)' : 'منهج التقويم البحريني — حساب محلي تقريبي وليس الجدول الرسمي')
                 : sourceType === 'api-bahrain-gulf' || sourceType === 'api' || sourceType === 'cached-api'
-                  ? (isEn ? (sourceType === 'cached-api' ? 'Cached AlAdhan times' : sourceType === 'api-bahrain-gulf' ? 'Bahrain reference API' : 'AlAdhan API') : (sourceType === 'cached-api' ? 'آخر مواقيت محفوظة' : sourceType === 'api-bahrain-gulf' ? 'المواقيت المرجعية للبحرين عبر API' : 'مصدر المواقيت API'))
-                  : (isEn ? 'Local calculation' : 'الحساب المحلي')}
+                  ? (isEn ? (sourceType === 'cached-api' ? 'Cached calculation result' : sourceType === 'api-bahrain-gulf' ? 'Calculation API (not official calendar)' : 'Calculation API') : (sourceType === 'cached-api' ? 'نتيجة حساب محفوظة' : sourceType === 'api-bahrain-gulf' ? 'واجهة حساب للبحرين وليست التقويم الرسمي' : 'واجهة حساب المواقيت'))
+                  : (isEn ? 'Local calculation fallback (not official calendar)' : 'حساب محلي بديل (ليس التقويم الرسمي)')}
             </span>
           </span>
         </div>
@@ -533,6 +553,11 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
                       <div className="font-mono text-base font-black text-slate-800 dark:text-slate-100">
                         {formatTime12(p.time, isEn)}
                       </div>
+                      {p.name !== 'Sunrise' && (
+                        <div className="mt-1 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                          {isEn ? `Iqama: ${getIqamaMinutes(settings, p.name)} min after adhan` : `الإقامة بعد الأذان بـ ${getIqamaMinutes(settings, p.name)} دقيقة`}
+                        </div>
+                      )}
                     </div>
                   </div>
 

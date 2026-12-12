@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read, delete: if request.auth != null && request.auth.uid == userId;
+      allow create, update: if request.auth != null
+        && request.auth.uid == userId
+        && request.resource.data.uid == userId
+        && request.resource.data.data is map
+        && request.resource.data.data.keys().hasOnly([
+          'noor_settings', 'noor_mushaf_last_page', 'noor_quran_bookmark', 'noor_quran_fav_ayahs',
+          'noor_favorite_azkar_ids', 'azkar_favorites', 'noor_library_favorites', 'khatma_current_page',
+          'khatma_history', 'khatma_target_pages_per_day', 'khatma_target_days', 'tasbih_current_count',
+          'tasbih_completed_rounds', 'tasbih_daily_history', 'tasbih_dhikr_list', 'tasbih_total_all_time',
+          'noor_quick_tasbih_count', 'noor_quiz_points', 'noor_challenges_done', 'noor_hifz_progress'
+        ];
+    }
+  }
+}

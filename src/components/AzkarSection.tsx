@@ -958,6 +958,7 @@ export default function AzkarSection({ soundEnabled, isEn = false }: AzkarSectio
                     <p className={`font-serif mb-3 select-text text-slate-100 ${getTextSizeClass()}`}>
                       {item.text}
                     </p>
+                    {item.source && <p className="mb-3 text-[11px] leading-5 text-sky-300">المصدر: {item.source}</p>}
                     {item.reward && (
                       <div className="p-3 rounded-xl bg-[#091B1F] border border-amber-400/20 text-xs text-amber-300 font-medium mb-3">
                         ✨ {item.reward}
@@ -1062,6 +1063,7 @@ export default function AzkarSection({ soundEnabled, isEn = false }: AzkarSectio
                       <span>{item.reward}</span>
                     </div>
                   )}
+                  {item.source && <p className="text-[11px] leading-5 text-sky-300">المصدر: {item.source}</p>}
                 </div>
 
                 {/* Progress Line for the single Zekr */}

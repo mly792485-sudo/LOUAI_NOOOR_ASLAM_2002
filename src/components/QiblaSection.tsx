@@ -62,7 +62,9 @@ export function calculateDistanceToKaaba(lat: number, lng: number): number {
 export default function QiblaSection({ latitude: propLat, longitude: propLng, isEn = false }: QiblaSectionProps) {
   // Live GPS Coordinates
   const [currentCoords, setCurrentCoords] = useState<{ lat: number; lng: number } | null>(() => {
-    if (propLat && propLng) return { lat: propLat, lng: propLng };
+    if (propLat !== null && propLng !== null && Number.isFinite(propLat) && Number.isFinite(propLng)) {
+      return { lat: propLat, lng: propLng };
+    }
     return null;
   });
 

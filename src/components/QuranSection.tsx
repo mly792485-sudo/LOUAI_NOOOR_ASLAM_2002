@@ -45,6 +45,7 @@ import { SurahMetadata, SurahDetail, Ayah } from '../types';
 import { safeStorage } from '../utils/safeStorage';
 import { fetchJsonWithOfflineCache } from '../utils/offlineCache';
 import { loadTafsirSurah, TAFSIR_SOURCES } from '../services/tafsirOfflineManager';
+import { normalizeArabicSearch } from '../utils/quranSearch';
 import MushafPageReader from './MushafPageReader';
 import QuranSciencesHub from './QuranSciencesHub';
 
@@ -80,6 +81,7 @@ interface QuranSectionProps {
 export default function QuranSection({ isEn = false }: QuranSectionProps) {
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedSurah, setSelectedSurah] = useState<SurahDetail | null>(null);
+  const [pendingAyah, setPendingAyah] = useState<number | null>(null);
   const [isMushafOpen, setIsMushafOpen] = useState(false);
   const [fontSize, setFontSize] = useState<number>(24);
   const [activeFontFamily, setActiveFontFamily] = useState<string>('amiri');
@@ -136,22 +138,26 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
   const [directAudioLoading, setDirectAudioLoading] = useState<boolean>(false);
 
   const filteredSurahs = quranMetadata.filter((surah) => {
+    const normalizedQuery = normalizeArabicSearch(searchQuery);
     return (
-      surah.name.includes(searchQuery) ||
+      normalizeArabicSearch(surah.name).includes(normalizedQuery) ||
       surah.englishName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       surah.number.toString() === searchQuery
     );
   });
 
   // Handle Surah selection with offline cache + online fallback
-  const handleSelectSurah = async (surahMeta: SurahMetadata) => {
+  const handleSelectSurah = async (surahMeta: SurahMetadata, targetAyah?: number) => {
     setTafsirResult(null);
     setActiveTafsirAyah(null);
+    setPendingAyah(targetAyah ?? null);
 
     // 1. Load the complete verified Uthmani text as an offline code-split
     // chunk. The older records are merged last for their local summaries.
     const { fullOfflineSurahs } = await import('../data/quran_text_full');
-    const bundledOfflineSurahs = { ...fullOfflineSurahs, ...offlineSurahs };
+    // The complete verified Uthmani dataset must win over the legacy five-surah
+    // summaries; the latter may contain tafsir snippets but not full ayah text.
+    const bundledOfflineSurahs = { ...offlineSurahs, ...fullOfflineSurahs };
     if (bundledOfflineSurahs[surahMeta.number]?.ayahs?.length > 0) {
       setSelectedSurah(normaliseSurahBasmala({ ...surahMeta, ...bundledOfflineSurahs[surahMeta.number] }));
       return;
@@ -200,6 +206,15 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
       setIsLoadingSurahText(false);
     }
   };
+
+  useEffect(() => {
+    if (!selectedSurah || pendingAyah === null) return;
+    const timer = window.setTimeout(() => {
+      document.getElementById(`ayah-${pendingAyah}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      setPendingAyah(null);
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [selectedSurah, pendingAyah]);
 
   const handleToggleAyahFavorite = (surahNum: number, ayahNum: number, text: string) => {
     const key = `${surahNum}:${ayahNum}`;
@@ -549,7 +564,7 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
               <button
                 onClick={() => {
                   const meta = quranMetadata.find(s => s.number === savedBookmark.surahNumber);
-                  if (meta) handleSelectSurah(meta);
+                  if (meta) handleSelectSurah(meta, savedBookmark.ayahNumber);
                 }}
                 className="flex items-center gap-2 px-3.5 py-2 bg-amber-500/15 border border-amber-400/30 rounded-2xl text-xs text-amber-300 font-bold hover:bg-amber-500/25 transition-all cursor-pointer"
               >
@@ -1156,12 +1171,21 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
                     className={`${activeFontClass} text-center leading-[2.35] sm:leading-[2.45] text-emerald-950 dark:text-slate-100 select-text`}
                     style={{ fontSize: `${Math.max(20, Math.min(fontSize, 30))}px` }}
                   >
-                    {selectedSurah.ayahs.map((ayah) => (
-                      <React.Fragment key={ayah.number}>
-                        <span id={`ayah-${ayah.number}`} className="inline">{ayah.text}</span>{' '}
-                        <span className="inline-flex align-middle items-center justify-center w-6 h-6 sm:w-7 sm:h-7 mx-1 rounded-full border border-emerald-700/40 dark:border-amber-300/40 text-[10px] sm:text-xs font-bold text-emerald-800 dark:text-amber-200">{ayah.number}</span>{' '}
-                      </React.Fragment>
-                    ))}
+                    {selectedSurah.ayahs.map((ayah) => {
+                      const ayahKey = `${selectedSurah.number}:${ayah.number}`;
+                      const isFavorite = favoriteAyahs.includes(ayahKey);
+                      const isBookmark = savedBookmark?.surahNumber === selectedSurah.number && savedBookmark.ayahNumber === ayah.number;
+                      return (
+                        <React.Fragment key={ayah.number}>
+                          <span id={`ayah-${ayah.number}`} className={`inline ${isBookmark ? 'rounded-md bg-amber-200/60 px-1 dark:bg-amber-300/15' : ''}`}>{ayah.text}</span>{' '}
+                          <span className="inline-flex align-middle items-center gap-0.5 mx-1">
+                            <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full border border-emerald-700/40 dark:border-amber-300/40 text-[10px] sm:text-xs font-bold text-emerald-800 dark:text-amber-200">{ayah.number}</span>
+                            <button type="button" onClick={() => handleSaveBookmark(selectedSurah.number, ayah.number, selectedSurah.name)} className={`rounded-md p-1 ${isBookmark ? 'text-amber-600' : 'text-slate-500 hover:text-amber-600'}`} aria-label={`حفظ موضع سورة ${selectedSurah.name} الآية ${ayah.number}`} title="حفظ موضع القراءة"><Bookmark className="h-3 w-3" fill={isBookmark ? 'currentColor' : 'none'} /></button>
+                            <button type="button" onClick={() => handleToggleAyahFavorite(selectedSurah.number, ayah.number, ayah.text)} className={`rounded-md p-1 ${isFavorite ? 'text-amber-500' : 'text-slate-500 hover:text-amber-500'}`} aria-label={`${isFavorite ? 'إزالة' : 'إضافة'} الآية إلى المفضلة`} title="مفضلة"><Star className="h-3 w-3" fill={isFavorite ? 'currentColor' : 'none'} /></button>
+                          </span>{' '}
+                        </React.Fragment>
+                      );
+                    })}
                   </p>
                 </>
               ) : (
@@ -1174,7 +1198,7 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
 
             <div className="flex flex-wrap items-center justify-center gap-2 px-4 sm:px-7 py-3 border-t border-amber-900/15 dark:border-emerald-400/15 bg-amber-50/60 dark:bg-emerald-950/30">
               <button type="button" onClick={() => handleFetchSurahTafsir(selectedSurah.number, selectedSurah.name)} className="px-3 py-2 rounded-xl bg-emerald-800 text-white text-[11px] font-bold inline-flex items-center gap-1.5"><BookOpenCheck className="w-3.5 h-3.5 text-amber-300" />تفسير السورة</button>
-              <button type="button" onClick={() => selectedSurah.ayahs?.[0] && handleSaveBookmark(selectedSurah.number, selectedSurah.ayahs[0].number, selectedSurah.name)} className="px-3 py-2 rounded-xl border border-emerald-700/30 text-emerald-800 dark:text-emerald-200 text-[11px] font-bold inline-flex items-center gap-1.5"><Bookmark className="w-3.5 h-3.5" />حفظ موضع القراءة</button>
+              {savedBookmark && <span className="px-3 py-2 rounded-xl border border-amber-700/30 text-amber-800 dark:text-amber-200 text-[11px] font-bold inline-flex items-center gap-1.5"><Bookmark className="w-3.5 h-3.5" fill="currentColor" />محفوظ: الآية {savedBookmark.ayahNumber}</span>}
               <button type="button" onClick={() => setIsMushafOpen(true)} className="px-3 py-2 rounded-xl border border-amber-600/30 text-amber-800 dark:text-amber-200 text-[11px] font-bold inline-flex items-center gap-1.5"><BookOpen className="w-3.5 h-3.5" />صفحات المصحف الكاملة</button>
             </div>
           </div>

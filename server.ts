@@ -15,6 +15,13 @@ const app = express();
 const PORT = Number(process.env.PORT || 3000);
 
 app.use(express.json({ limit: "12kb" }));
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('X-Frame-Options', 'DENY');
+  next();
+});
 
 app.use((error: any, _req: express.Request, res: express.Response, next: express.NextFunction) => {
   if (error?.type === "entity.too.large") return assistantError(res, 413);
@@ -26,6 +33,7 @@ app.use((error: any, _req: express.Request, res: express.Response, next: express
 
 const ASSISTANT_LIMIT = 10;
 const ASSISTANT_WINDOW_MS = 60_000;
+const ASSISTANT_TIMEOUT_MS = Math.max(5_000, Number(process.env.ASSISTANT_TIMEOUT_MS || 20_000));
 const assistantRequests = new Map<string, number[]>();
 const ASSISTANT_DISCLAIMER = "تنبيه: هذه إجابة آلية قد تخطئ، ولا تُعد فتوى. راجع عالمًا موثوقًا في المسائل الشرعية المهمة.";
 
@@ -132,6 +140,7 @@ app.post("/api/ai/qa/stream", async (req, res) => {
   const parsedQuestion = readQuestion(req.body);
   if ("error" in parsedQuestion) return assistantError(res, 400);
   const requestController = new AbortController();
+  const timeout = setTimeout(() => requestController.abort(), ASSISTANT_TIMEOUT_MS);
   let completed = false;
   req.once("aborted", () => requestController.abort());
   res.once("close", () => { if (!completed) requestController.abort(); });
@@ -178,8 +187,10 @@ app.post("/api/ai/qa/stream", async (req, res) => {
     }
     res.write("data: [DONE]\n\n");
     completed = true;
+    clearTimeout(timeout);
     res.end();
   } catch (error: any) {
+    clearTimeout(timeout);
     console.error("Streaming Q&A Error:", error);
     if (requestController.signal.aborted) return;
     if (!res.headersSent) {
@@ -197,6 +208,7 @@ app.post("/api/ai/qa", async (req, res) => {
   const parsedQuestion = readQuestion(req.body);
   if ("error" in parsedQuestion) return assistantError(res, 400);
   const requestController = new AbortController();
+  const timeout = setTimeout(() => requestController.abort(), ASSISTANT_TIMEOUT_MS);
   let completed = false;
   req.once("aborted", () => requestController.abort());
   res.once("close", () => { if (!completed) requestController.abort(); });
@@ -211,8 +223,10 @@ app.post("/api/ai/qa", async (req, res) => {
     ], false, requestController.signal);
     const data = await response.json() as { choices?: Array<{ message?: { content?: string } }> };
     completed = true;
+    clearTimeout(timeout);
     res.json({ text: `${ASSISTANT_DISCLAIMER}\n\n${data.choices?.[0]?.message?.content || "تعذر الحصول على إجابة من الخادم."}` });
   } catch (error: any) {
+    clearTimeout(timeout);
     console.error("Islamic Q&A API Error:", error);
     if (requestController.signal.aborted) return;
     assistantError(res);

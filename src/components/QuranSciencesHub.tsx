@@ -11,9 +11,10 @@ import {
   Sparkles,
   Target,
 } from 'lucide-react';
-import { offlineSurahs } from '../data/quran_text';
 import { quranMetadata } from '../data/quran_metadata';
 import { safeStorage } from '../utils/safeStorage';
+import { fullOfflineSurahs } from '../data/quran_text_full';
+import { normalizeArabicSearch } from '../utils/quranSearch';
 
 interface QuranSciencesHubProps {
   isEn?: boolean;
@@ -49,7 +50,7 @@ const TAB_LABELS: Array<{ id: HubTab; ar: string; en: string; icon: React.ReactN
 ];
 
 function getSurahText(surahNumber: number): Array<{ number: number; text: string }> {
-  const record = (offlineSurahs as Record<number, any>)[surahNumber];
+  const record = fullOfflineSurahs[surahNumber];
   return Array.isArray(record?.ayahs) ? record.ayahs : [];
 }
 
@@ -71,12 +72,12 @@ export default function QuranSciencesHub({ isEn = false, onOpenSurah }: QuranSci
   }, [completedSurahs]);
 
   const searchResults = useMemo(() => {
-    const normalized = query.trim();
+    const normalized = normalizeArabicSearch(query);
     if (!normalized) return [] as Array<{ surahNumber: number; surahName: string; ayahNumber: number; text: string }>;
     const results: Array<{ surahNumber: number; surahName: string; ayahNumber: number; text: string }> = [];
     quranMetadata.forEach((surah) => {
       getSurahText(surah.number).forEach((ayah) => {
-        if (ayah.text?.includes(normalized) && results.length < 60) {
+        if (normalizeArabicSearch(ayah.text).includes(normalized) && results.length < 60) {
           results.push({ surahNumber: surah.number, surahName: surah.name, ayahNumber: ayah.number, text: ayah.text });
         }
       });
@@ -90,7 +91,7 @@ export default function QuranSciencesHub({ isEn = false, onOpenSurah }: QuranSci
     const results: Array<{ surahNumber: number; surahName: string; ayahNumber: number; text: string }> = [];
     quranMetadata.forEach((surah) => {
       getSurahText(surah.number).forEach((ayah) => {
-        if (topic.keywords.some((keyword) => ayah.text?.includes(keyword)) && results.length < 80) {
+        if (topic.keywords.some((keyword) => normalizeArabicSearch(ayah.text).includes(normalizeArabicSearch(keyword))) && results.length < 80) {
           results.push({ surahNumber: surah.number, surahName: surah.name, ayahNumber: ayah.number, text: ayah.text });
         }
       });

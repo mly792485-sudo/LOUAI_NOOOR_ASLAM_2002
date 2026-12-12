@@ -5,11 +5,20 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "vite build && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=dist/server.cjs",
-    "start": "node dist/server.cjs",
-    "clean": "rm -rf dist server.js",
+    "build": "vite build && rm -rf server-dist && esbuild server.ts --bundle --platform=node --format=cjs --packages=external --sourcemap --outfile=server-dist/server.cjs",
+    "start": "node server-dist/server.cjs",
+    "clean": "rm -rf dist server-dist server.js",
     "lint": "tsc --noEmit",
-    "validate:adhkar-audio": "node tools/validate-adhkar-audio.mjs"
+    "validate:adhkar-audio": "node tools/validate-adhkar-audio.mjs",
+    "validate:quran": "tsx tools/validate-quran.ts",
+    "validate:functional": "tsx tools/validate-functional.ts",
+    "validate:account-isolation": "tsx tools/validate-account-isolation.ts",
+    "validate:storage-migration": "tsx tools/validate-storage-migration.ts",
+    "validate:storage-retry": "tsx tools/validate-storage-retry.ts",
+    "validate:notification-plan": "tsx tools/validate-notification-plan.ts",
+    "validate:quran-search": "tsx tools/validate-quran-search.ts",
+    "validate:phase4": "tsx tools/validate-phase4.ts",
+    "validate:phase5": "tsx tools/validate-phase4.ts"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

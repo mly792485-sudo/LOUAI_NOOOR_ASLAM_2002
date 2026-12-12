@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Loader2, Mail, ShieldCheck } from 'lucide-react';
+import { Chrome, Facebook, Loader2, Mail, ShieldCheck, Smartphone } from 'lucide-react';
 import {
   firebaseSetupMessage,
   isFirebaseConfigured,
   loginWithEmail,
   registerWithEmail,
   resetEmailPassword,
+  signInWithOAuth,
 } from '../utils/firebase';
 
 interface Props {
@@ -85,6 +86,21 @@ export default function EmailAuthSection({ onSuccess, onGuest }: Props) {
     }
   };
 
+  const oauth = async (provider: 'google' | 'apple' | 'facebook') => {
+    setMessage('');
+    if (!isFirebaseConfigured) { setMessage(firebaseSetupMessage); return; }
+    setBusy(true);
+    try {
+      await signInWithOAuth(provider);
+      onSuccess();
+    } catch (error) {
+      const code = String((error as { code?: string })?.code || '');
+      if (code.includes('popup-closed') || code.includes('cancelled')) setMessage('أُلغيت عملية تسجيل الدخول.');
+      else if (code.includes('account-exists')) setMessage('هذا البريد مرتبط بمزود تسجيل دخول آخر. استخدم الطريقة الأصلية أولًا.');
+      else setMessage(arabicAuthError(error));
+    } finally { setBusy(false); }
+  };
+
   return (
     <div className="auth-form mx-auto mt-0 max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-right">
       <div className="mb-4 flex items-center gap-3">
@@ -100,6 +116,12 @@ export default function EmailAuthSection({ onSuccess, onGuest }: Props) {
       <div className="mt-3 flex flex-wrap items-center justify-center gap-3 text-xs text-slate-400">
         <button type="button" onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setMessage(''); }} className="underline underline-offset-4">{mode === 'login' ? 'إنشاء حساب جديد' : 'لدي حساب بالفعل'}</button>
         {mode === 'login' && <button type="button" onClick={() => void reset()} className="underline underline-offset-4">نسيت كلمة المرور؟</button>}
+      </div>
+      <div className="my-4 flex items-center gap-2 text-[10px] text-slate-500"><span className="h-px flex-1 bg-white/10" />أو تسجيل الدخول بمزود خارجي<span className="h-px flex-1 bg-white/10" /></div>
+      <div className="grid gap-2 sm:grid-cols-3">
+        <button type="button" disabled={busy} onClick={() => void oauth('google')} className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Chrome className="h-4 w-4" />Google</button>
+        <button type="button" disabled={busy} onClick={() => void oauth('apple')} className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Smartphone className="h-4 w-4" />Apple</button>
+        <button type="button" disabled={busy} onClick={() => void oauth('facebook')} className="flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 py-2.5 text-xs font-bold text-white disabled:opacity-50"><Facebook className="h-4 w-4" />Facebook</button>
       </div>
       <div className="mt-4 flex items-center gap-2 text-[11px] leading-5 text-slate-500"><ShieldCheck className="h-4 w-4 shrink-0 text-emerald-400" />لا تُخزّن كلمات المرور داخل التطبيق؛ تتم المصادقة عبر Firebase.</div>
       <button type="button" onClick={onGuest} className="mt-4 w-full text-xs text-slate-400 underline underline-offset-4">المتابعة كزائر</button>

@@ -1,8 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Calculator, Info, RotateCcw } from 'lucide-react';
-
-const GOLD_NISAB_GRAMS = 85;
-const SILVER_NISAB_GRAMS = 595;
+import { calculateZakat } from '../utils/zakat';
 
 export default function ZakatCalculatorSection({ isEn = false }: { isEn?: boolean }) {
   const [cash, setCash] = useState('');
@@ -14,11 +12,8 @@ export default function ZakatCalculatorSection({ isEn = false }: { isEn?: boolea
 
   const values = [cash, gold, goldPrice, debts, nisabPrice].map((value) => Number(value) || 0);
   const [cashValue, goldWeight, goldGramPrice, debtsValue, nisabGramPrice] = values;
-  const goldValue = goldWeight * goldGramPrice;
-  const netWealth = Math.max(0, cashValue + goldValue - debtsValue);
-  const nisab = (nisabMode === 'gold' ? GOLD_NISAB_GRAMS : SILVER_NISAB_GRAMS) * nisabGramPrice;
-  const eligible = nisab > 0 && netWealth >= nisab;
-  const zakat = eligible ? netWealth * 0.025 : 0;
+  const calculation = calculateZakat({ cash: cashValue, goldWeight, goldPricePerGram: goldGramPrice, debts: debtsValue, nisabPricePerGram: nisabGramPrice, nisabMode });
+  const { netWealth, nisab, eligible, zakat } = calculation;
   const currency = isEn ? 'your currency' : 'من عملتك';
   const formatted = useMemo(() => new Intl.NumberFormat(isEn ? 'en-US' : 'ar-BH', { maximumFractionDigits: 2 }).format(zakat), [isEn, zakat]);
   const clear = () => { setCash(''); setGold(''); setGoldPrice(''); setDebts(''); setNisabPrice(''); };

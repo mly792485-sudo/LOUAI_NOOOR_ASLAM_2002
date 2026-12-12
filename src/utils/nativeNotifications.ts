@@ -6,6 +6,7 @@
 import { Capacitor } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import { AppSettings, PrayerTime } from "../types";
+import { getIqamaMinutes } from "./prayerSchedule";
 
 export const isNativePlatform = (): boolean => {
   return Capacitor.isNativePlatform();
@@ -29,6 +30,17 @@ export interface NativePrayerScheduleDay {
   date: Date;
   prayers: Array<Pick<PrayerTime, "name" | "arabicName" | "time">>;
 }
+
+/** Stable per-day/type identifiers make repeated scheduling idempotent. */
+export const getStableNotificationId = (date: Date, type: string, slot = ""): number => {
+  const seed = `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}:${type}:${slot}`;
+  let hash = 2166136261;
+  for (let index = 0; index < seed.length; index += 1) {
+    hash ^= seed.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return 1000 + (hash >>> 0) % 900000000;
+};
 
 /**
  * Register Rich Notification Action Types (Buttons for iOS / Android Notification Center)
@@ -243,7 +255,6 @@ export const scheduleAllNativeNotifications = async (
     }
 
     const notificationsToSchedule: any[] = [];
-    let notifIdCounter = 1000;
 
     const today = new Date();
     // Resolve selected adhan sound file
@@ -282,7 +293,7 @@ export const scheduleAllNativeNotifications = async (
               const preparationTime = new Date(exactTime.getTime() - minutesBefore * 60 * 1000);
               if (preparationTime.getTime() > Date.now()) {
                 notificationsToSchedule.push({
-                  id: notifIdCounter++,
+                  id: getStableNotificationId(preparationTime, "pre_adhan", prayer.name),
                   title: `اقترب أذان ${prayer.arabicName} 🕌`,
                   body: `باقي ${minutesBefore} دقائق على الأذان. توضأ واستعد للصلاة.`,
                   schedule: { at: preparationTime, allowWhileIdle: true, isExactNotification: true },
@@ -295,7 +306,7 @@ export const scheduleAllNativeNotifications = async (
             }
 
             notificationsToSchedule.push({
-              id: notifIdCounter++,
+              id: getStableNotificationId(exactTime, "adhan", prayer.name),
               title: adhanData.title,
               body: `حان الآن وقت صلاة ${prayer.arabicName}. بدأ الأذان، حيّ على الصلاة، حيّ على الفلاح.`,
               schedule: { at: exactTime, allowWhileIdle: true, isExactNotification: true },
@@ -307,10 +318,11 @@ export const scheduleAllNativeNotifications = async (
             });
 
             if (settings.iqamaReminder !== false) {
-              const iqamaTime = new Date(exactTime.getTime() + (settings.iqamaMinutes ?? 10) * 60 * 1000);
+              const iqamaMinutes = getIqamaMinutes(settings, prayer.name);
+              const iqamaTime = new Date(exactTime.getTime() + iqamaMinutes * 60 * 1000);
               if (iqamaTime.getTime() > Date.now()) {
                 notificationsToSchedule.push({
-                  id: notifIdCounter++,
+                  id: getStableNotificationId(iqamaTime, "iqama", prayer.name),
                   title: `حان وقت إقامة صلاة ${prayer.arabicName}`,
                   body: `أقيمت الصلاة. توجه إلى المسجد وأدِّ صلاة ${prayer.arabicName}.`,
                   schedule: { at: iqamaTime, allowWhileIdle: true, isExactNotification: true },
@@ -318,7 +330,7 @@ export const scheduleAllNativeNotifications = async (
                   channelId: "prayer_channel_audio_v6",
                   iconColor: "#f59e0b",
                   actionTypeId: "PRAYER_ALERT_ACTIONS",
-                  extra: { prayer: prayer.name, type: "iqama", minutesAfterAdhan: settings.iqamaMinutes ?? 10 },
+                  extra: { prayer: prayer.name, type: "iqama", minutesAfterAdhan: iqamaMinutes },
                 });
               }
             }
@@ -332,7 +344,7 @@ export const scheduleAllNativeNotifications = async (
       sleepAzkarTime.setHours(21, 32, 0, 0);
       if (settings.azkarReminder && sleepAzkarTime.getTime() > Date.now()) {
         notificationsToSchedule.push({
-          id: notifIdCounter++,
+          id: getStableNotificationId(sleepAzkarTime, "sleep_azkar"),
           title: "أذكار النوم 🌙",
           body: "أعظم آية في القرآن، وقاية لك من الشيطان، لازمها كل ليلة قبل منامك، اقرأها الآن من هنا 👈",
           schedule: { at: sleepAzkarTime , allowWhileIdle: true, isExactNotification: true },
@@ -350,7 +362,7 @@ export const scheduleAllNativeNotifications = async (
         morningAzkarTime.setHours(6, 30, 0, 0);
         if (morningAzkarTime.getTime() > Date.now()) {
           notificationsToSchedule.push({
-            id: notifIdCounter++,
+            id: getStableNotificationId(morningAzkarTime, "morning_azkar"),
             title: "🌅 أذكار الصباح (حصنك الحصين)",
             body: "«أَصْبَحْنَا وَأَصْبَحَ الْمُلْكُ لِلَّهِ» - افتتح يومك المبارك بذكر الله وانعم بالحفظ والسكينة والبركة.",
             schedule: { at: morningAzkarTime, allowWhileIdle: true, isExactNotification: true },
@@ -369,7 +381,7 @@ export const scheduleAllNativeNotifications = async (
         eveningAzkarTime.setHours(17, 0, 0, 0);
         if (eveningAzkarTime.getTime() > Date.now()) {
           notificationsToSchedule.push({
-            id: notifIdCounter++,
+            id: getStableNotificationId(eveningAzkarTime, "evening_azkar"),
             title: "🌆 أذكار المساء (سكينة وطمأنينة)",
             body: "«أَمْسَيْنَا وَأَمْسَى الْمُلْكُ لِلَّهِ» - حصّن نفسك وأهلك بأذكار المساء النبوية الشريفة.",
             schedule: { at: eveningAzkarTime, allowWhileIdle: true, isExactNotification: true },
@@ -388,7 +400,7 @@ export const scheduleAllNativeNotifications = async (
         fridayTime.setHours(9, 0, 0, 0);
         if (fridayTime.getTime() > Date.now()) {
           notificationsToSchedule.push({
-            id: notifIdCounter++,
+            id: getStableNotificationId(fridayTime, "friday_kahf"),
             title: "🕌 جمعة مباركة (سورة الكهف والصلاة على النبي ﷺ)",
             body: "نورٌ ما بين الجمعتين.. لا تنسَ قراءة سورة الكهف والإكثار من الصلاة والسلام على رسول الله ﷺ والدعاء في ساعة الاستجابة.",
             schedule: { at: fridayTime, allowWhileIdle: true, isExactNotification: true },
@@ -407,7 +419,7 @@ export const scheduleAllNativeNotifications = async (
         tahajjudTime.setHours(3, 30, 0, 0);
         if (tahajjudTime.getTime() > Date.now()) {
           notificationsToSchedule.push({
-            id: notifIdCounter++,
+            id: getStableNotificationId(tahajjudTime, "tahajjud"),
             title: "🌙 قيام الليل والوتر (الثلث الأخير من الليل)",
             body: "ينزل ربنا تبارك وتعالى إلى السماء الدنيا كل ليلة.. هل من تائب فأتوب عليه؟ صلاة الوتر ركعة خير من الدنيا وما فيها.",
             schedule: { at: tahajjudTime, allowWhileIdle: true, isExactNotification: true },

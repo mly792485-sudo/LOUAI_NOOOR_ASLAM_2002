@@ -757,24 +757,44 @@ export default function SettingsModal({
               </div>
 
               {(settings.iqamaReminder !== false) && (
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
                   <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-400">
-                    {isEn ? "Time after adhan:" : "الوقت بعد الأذان:"}
+                    {isEn ? "Iqama delay after each adhan:" : "مدة الإقامة بعد كل أذان بشكل مستقل:"}
                   </span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                    {(['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'] as const).map((name) => {
+                      const value = settings.iqamaOffsets?.[name] ?? settings.iqamaMinutes ?? 10;
+                      return (
+                        <label key={name} className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                          {isEn ? name : ({ Fajr: 'الفجر', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء' }[name])}
+                          <input
+                            type="number"
+                            min={0}
+                            max={180}
+                            value={value}
+                            onChange={(e) => onUpdateSettings({ ...settings, iqamaOffsets: { ...(settings.iqamaOffsets || {}), [name]: Number(e.target.value) } })}
+                            className="mt-0.5 w-full px-1.5 py-1 bg-slate-50 dark:bg-[#080E10] border border-slate-200 dark:border-slate-800 rounded-lg text-xs"
+                          />
+                        </label>
+                      );
+                    })}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
                     {[5, 10, 15, 20].map((mins) => (
                       <button
                         key={mins}
-                        onClick={() => onUpdateSettings({ ...settings, iqamaMinutes: mins })}
-                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all cursor-pointer ${
-                          (settings.iqamaMinutes ?? 10) === mins
-                            ? 'bg-emerald-700 text-white shadow-xs'
-                            : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-200'
-                        }`}
+                        onClick={() => onUpdateSettings({ ...settings, iqamaMinutes: mins, iqamaOffsets: {} })}
+                        className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-emerald-100 dark:hover:bg-emerald-950/40"
                       >
-                        {mins} {isEn ? 'min' : 'دقائق'}
+                        {isEn ? `All ${mins} min` : `الكل ${mins} د`}
                       </button>
                     ))}
+                    <button
+                      onClick={() => onUpdateSettings({ ...settings, prayerOffsets: {}, iqamaMinutes: 10, iqamaOffsets: {} })}
+                      className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
+                    >
+                      {isEn ? 'Reset prayer adjustments' : 'إعادة ضبط تعديلات الصلاة'}
+                    </button>
                   </div>
                 </div>
               )}

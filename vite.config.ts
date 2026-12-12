@@ -8,11 +8,15 @@ export default defineConfig(() => {
     // Capacitor loads the production bundle from the app filesystem.
     base: './',
     build: {
-      // Capacitor loads files locally from App/public. Keeping the runtime in
-      // one module avoids cross-chunk initialization errors in iOS WebView.
+      // Keep dynamic imports as separate relative chunks. Capacitor's base:'./'
+      // makes these chunks load from the bundled app filesystem on iOS/Android.
       rollupOptions: {
         output: {
-          inlineDynamicImports: true,
+          inlineDynamicImports: false,
+          manualChunks: {
+            firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
+            motion: ['motion/react'],
+          },
         },
       },
     },

@@ -23,6 +23,7 @@ export interface AppSettings {
   prePrayerMinutes?: number; // 5, 10, 15, or 20 minutes
   iqamaReminder?: boolean; // Reminder after adhan for iqama & sunnah (e.g. 10 mins after)
   iqamaMinutes?: number; // 5, 10, 15, or 20 minutes
+  iqamaOffsets?: Partial<Record<'Fajr' | 'Dhuhr' | 'Asr' | 'Maghrib' | 'Isha', number>>;
   preIqamaMinutes?: number; // Reminder before the configured iqama time
   visualAdhanAlert: boolean; // visual pop-up alert with religious tips/supplications
   azkarReminder: boolean;

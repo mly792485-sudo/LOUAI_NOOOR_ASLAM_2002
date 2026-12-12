@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, BookOpen, List, Loader2, Minus, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { quranMetadata } from '../data/quran_metadata';
+import { fullOfflineSurahs } from '../data/quran_text_full';
 import { cacheRemoteAsset, fetchJsonWithOfflineCache, getCachedAsset } from '../utils/offlineCache';
+import { safeStorage } from '../utils/safeStorage';
 
 type MushafMetadata = { juz_number?: number; hizb_number?: number; chapter_id?: number };
 interface MushafPageReaderProps { isEn?: boolean; onClose: () => void; }
@@ -12,7 +14,10 @@ const METADATA_BASE = 'https://api.quran.com/api/v4/verses/by_page';
 const CHAPTER_BASE = 'https://api.quran.com/api/v4/verses/by_chapter';
 
 export default function MushafPageReader({ isEn = false, onClose }: MushafPageReaderProps) {
-  const [page, setPage] = useState(1);
+  const [page, setPage] = useState(() => {
+    const saved = Number.parseInt(safeStorage.getItem('noor_mushaf_last_page') || '1', 10);
+    return Number.isFinite(saved) ? Math.max(1, Math.min(PAGE_COUNT, saved)) : 1;
+  });
   const [metadata, setMetadata] = useState<MushafMetadata | null>(null);
   const [loading, setLoading] = useState(true);
   const [imageError, setImageError] = useState(false);
@@ -25,6 +30,7 @@ export default function MushafPageReader({ isEn = false, onClose }: MushafPageRe
   const [pageInput, setPageInput] = useState('1');
   const [transitionDirection, setTransitionDirection] = useState<'next' | 'previous'>('next');
   const [jumping, setJumping] = useState(false);
+  const [showOfflineText, setShowOfflineText] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const pinchStartDistance = useRef<number | null>(null);
   const pinchStartZoom = useRef(1);
@@ -50,9 +56,14 @@ export default function MushafPageReader({ isEn = false, onClose }: MushafPageRe
   }, []);
 
   useEffect(() => {
+    safeStorage.setItem('noor_mushaf_last_page', String(page));
+  }, [page]);
+
+  useEffect(() => {
     let cancelled = false;
     setLoading(true);
     setImageError(false);
+    setShowOfflineText(false);
     setResolvedImageUrl(imageUrl);
     void fetchJsonWithOfflineCache<{ verses?: MushafMetadata[] }>(
       `${METADATA_BASE}/${page}?language=ar&words=false&fields=text_uthmani`,
@@ -166,7 +177,20 @@ export default function MushafPageReader({ isEn = false, onClose }: MushafPageRe
       <main className="flex-1 min-h-0 overflow-auto p-2 sm:p-4 flex items-start justify-center overscroll-contain" style={{ touchAction: 'pan-y' }}>
         <div key={`${page}-${transitionDirection}`} className={`relative shrink-0 flex justify-center mushaf-page-enter ${transitionDirection === 'previous' ? 'mushaf-page-previous' : ''}`} style={{ width: `${zoom * 100}%`, minWidth: zoom > 1 ? `${zoom * 100}%` : undefined, willChange: 'transform, opacity' }}>
           {loading && <div className="absolute z-10 top-4 left-1/2 -translate-x-1/2 rounded-full bg-emerald-950/90 text-white px-3 py-2"><Loader2 className="w-5 h-5 animate-spin" /></div>}
-          {imageError ? <div className="w-full min-h-[78vh] flex flex-col items-center justify-center gap-3 rounded-lg bg-[#fffdf7] text-slate-900 text-center p-8 shadow-2xl"><p className="font-bold">تعذر تحميل صفحة المصحف. افتحها مرة مع الإنترنت لتصبح متاحة دون اتصال.</p><button type="button" onClick={() => { setImageError(false); setLoading(true); setRetry((value) => value + 1); }} className="px-4 py-2 rounded-xl bg-emerald-800 text-white">إعادة المحاولة</button></div> : <img key={`${resolvedImageUrl}-${retry}`} src={resolvedImageUrl} alt={`صفحة المصحف رقم ${page}`} loading="eager" fetchPriority="high" decoding="async" className="block w-full h-auto object-contain rounded-sm shadow-2xl bg-white select-none" draggable={false} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setImageError(true); }} />}
+          {imageError ? <div className="w-full min-h-[78vh] rounded-lg bg-[#fffdf7] text-slate-900 text-center p-5 shadow-2xl">
+            {!showOfflineText ? <div className="flex min-h-[68vh] flex-col items-center justify-center gap-3">
+              <BookOpen className="h-10 w-10 text-emerald-800" />
+              <p className="font-bold">تعذر تحميل صورة الصفحة من المصدر الخارجي.</p>
+              <p className="max-w-md text-sm leading-7 text-slate-600">يمكنك القراءة الآن من النص القرآني المحلي المحفوظ داخل التطبيق، أو إعادة المحاولة عند توفر الإنترنت.</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button type="button" onClick={() => setShowOfflineText(true)} className="rounded-xl bg-emerald-800 px-4 py-2 font-bold text-white">فتح النص المحلي</button>
+                <button type="button" onClick={() => { setImageError(false); setLoading(true); setRetry((value) => value + 1); }} className="rounded-xl border border-emerald-800 px-4 py-2 font-bold text-emerald-900">إعادة المحاولة</button>
+              </div>
+            </div> : <div className="mx-auto max-w-3xl text-right" dir="rtl">
+              <div className="mb-4 flex items-center justify-between gap-3 border-b border-emerald-900/15 pb-3"><div><p className="text-xs text-emerald-800">عرض نصي محلي دون اتصال</p><h3 className="text-xl font-black text-emerald-950">سورة {fullOfflineSurahs[selectedSurah]?.name || quranMetadata.find((item) => item.number === selectedSurah)?.name}</h3></div><button type="button" onClick={() => setShowOfflineText(false)} className="rounded-xl bg-emerald-900 px-3 py-2 text-sm font-bold text-white">صورة الصفحة</button></div>
+              <div className="space-y-4 text-center text-xl leading-[2.2]" style={{ fontFamily: 'serif' }}>{fullOfflineSurahs[selectedSurah]?.ayahs.map((item) => <p key={item.number}><span className="ml-2 inline-flex h-7 min-w-7 items-center justify-center rounded-full bg-emerald-900/10 px-1 text-xs text-emerald-900">{item.number}</span>{item.text}</p>) || <p className="text-base text-slate-600">النص المحلي لهذه السورة غير متاح في النسخة الحالية.</p>}</div>
+            </div>}
+          </div> : <img key={`${resolvedImageUrl}-${retry}`} src={resolvedImageUrl} alt={`صفحة المصحف رقم ${page}`} loading="eager" fetchPriority="high" decoding="async" className="block w-full h-auto object-contain rounded-sm shadow-2xl bg-white select-none" draggable={false} onLoad={() => setLoading(false)} onError={() => { setLoading(false); setImageError(true); }} />}
         </div>
       </main>
 

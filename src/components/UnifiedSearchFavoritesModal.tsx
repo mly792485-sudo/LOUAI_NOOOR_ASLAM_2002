@@ -24,6 +24,7 @@ import { quranMetadata } from '../data/quran_metadata';
 import { azkarData } from '../data/azkar';
 import { hadithsData } from '../data/hadith';
 import { safeStorage } from '../utils/safeStorage';
+import { searchBundledQuran, normalizeArabicSearch } from '../utils/quranSearch';
 
 interface UnifiedSearchFavoritesModalProps {
   isOpen: boolean;
@@ -66,16 +67,18 @@ export default function UnifiedSearchFavoritesModal({
     if (!query.trim()) return null;
     const q = query.trim().toLowerCase();
 
-    // 1. Quran matches
-    const matchedSurahs = quranMetadata.filter(s => 
-      s.name.includes(q) || s.englishName.toLowerCase().includes(q) || s.number.toString() === q
+    // 1. Quran metadata and exact ayah matches from the complete local text
+    const normalizedQuery = normalizeArabicSearch(query);
+    const matchedSurahs = quranMetadata.filter(s =>
+      normalizeArabicSearch(s.name).includes(normalizedQuery) || s.englishName.toLowerCase().includes(q) || s.number.toString() === q
     );
+    const matchedAyahs = searchBundledQuran(query, 80);
 
     // 2. Azkar matches
     const matchedAzkar: { catName: string; text: string; reward?: string; id: number }[] = [];
     azkarData.forEach(cat => {
       cat.items.forEach(item => {
-        if (item.text.toLowerCase().includes(q) || (item.reward && item.reward.toLowerCase().includes(q))) {
+        if (normalizeArabicSearch(item.text).includes(normalizeArabicSearch(query)) || (item.reward && normalizeArabicSearch(item.reward).includes(normalizeArabicSearch(query)))) {
           matchedAzkar.push({
             catName: cat.name,
             text: item.text,
@@ -95,7 +98,8 @@ export default function UnifiedSearchFavoritesModal({
       surahs: matchedSurahs,
       azkar: matchedAzkar,
       hadiths: matchedHadiths,
-      total: matchedSurahs.length + matchedAzkar.length + matchedHadiths.length
+      ayahs: matchedAyahs,
+      total: matchedSurahs.length + matchedAyahs.length + matchedAzkar.length + matchedHadiths.length
     };
   }, [query]);
 
@@ -240,6 +244,25 @@ export default function UnifiedSearchFavoritesModal({
                           >
                             <span className="text-sm font-black text-white">سورة {s.name}</span>
                             <span className="text-[10px] text-slate-400 font-mono">رقم {s.number} • {s.numberOfAyahs} آيات</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Azkar Results */}
+                  {searchResults.ayahs.length > 0 && (
+                    <div className="space-y-2">
+                      <div className="flex items-center gap-2 text-xs font-black text-amber-300">
+                        <BookOpen className="w-4 h-4" />
+                        <span>آيات القرآن الكريم ({searchResults.ayahs.length})</span>
+                      </div>
+                      <div className="space-y-2.5">
+                        {searchResults.ayahs.map((ayah) => (
+                          <div key={`ayah-${ayah.surahNumber}-${ayah.ayahNumber}`} className="p-4 bg-[#091B1F] border border-amber-400/20 rounded-2xl space-y-2">
+                            <div className="text-[11px] font-bold text-amber-300">سورة {ayah.surahName} — الآية {ayah.ayahNumber}</div>
+                            <p className="text-sm sm:text-base text-slate-100 font-amiri leading-loose select-text">{ayah.text}</p>
+                            <button type="button" onClick={() => { onNavigateSection('quran'); onClose(); }} className="text-[11px] text-emerald-300 hover:text-emerald-200">فتح السورة في المصحف</button>
                           </div>
                         ))}
                       </div>

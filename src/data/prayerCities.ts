@@ -244,11 +244,11 @@ export const PRAYER_COUNTRIES: CountryInfo[] = [
   }
 ];
 
-// Calculation Method ID for Aladhan API.
-// Bahrain's displayed local reference matches method 4 for Fajr/Isha
-// (Umm Al-Qura-compatible: Fajr 18.5°, Isha +90 minutes), while method 8
-// was producing the observed five-minute early Fajr in Riffa.
+// Calculation Method IDs for the AlAdhan API. BahrainOfficial is intentionally
+// not sent to AlAdhan: the official Bahrain calendar has its own published
+// profile and cannot be represented by an Umm Al-Qura method ID alone.
 export const METHOD_IDS: { [key: string]: number } = {
+  BahrainOfficial: 4,
   Karachi: 1,
   UmmAlQura: 4,
   MWL: 3,
@@ -532,10 +532,27 @@ export async function getAccuratePrayerTimes(
 
   // Auto selects the configured regional default. Every other method is
   // explicit and must never be silently replaced when the user travels.
+  const useBahrainCalendarMethod = effectiveCountryCode === 'BH' && (method === 'BahrainOfficial' || method === 'Auto');
   const methodId = method === 'Auto'
     ? (COUNTRY_DEFAULT_METHODS[effectiveCountryCode] || METHOD_IDS.MWL)
     : (METHOD_IDS[method] || METHOD_IDS.MWL);
   const cacheKey = prayerCacheKey(country.ar, city.ar, date, `${method}:${madhhab}:${JSON.stringify(offsets)}`, methodId, coordinates, highLatitudeRule);
+  // The official calendar page publishes the Zubarah/Bahrain methodology,
+  // while the daily table is not a stable public API. Apply the published
+  // methodology locally, but label it as a local calculation rather than
+  // claiming that it is the official daily table.
+  if (useBahrainCalendarMethod) {
+    const calendarTimes = applyLocalOffsets(calculateBahrainOfficialTimes(date), offsets);
+    return {
+      source: 'bahrain-method-calculation',
+      sourceUrl: BAHRAIN_OFFICIAL_SOURCE_URL,
+      country: country.ar,
+      city: coordinates ? 'موقعك الحالي' : city.ar,
+      timeZone: 'Asia/Bahrain',
+      hijriDate: getHijriDate(date),
+      times: calendarTimes,
+    };
+  }
   // Do not wait eight seconds for an API that cannot be reached in airplane
   // mode. The local adhan calculation is deterministic and uses the saved
   // GPS position or the built-in coordinates for supported cities.
