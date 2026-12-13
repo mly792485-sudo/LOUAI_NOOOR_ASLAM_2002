@@ -283,7 +283,7 @@ const BAHRAIN_TIMEZONE_OFFSET_HOURS = 3;
 // Current government evidence for the adopted calendar. The former Sunni
 // Waqf daily page currently returns 404, so this URL is documentation of the
 // official reference, not a claim that the app has downloaded its daily table.
-export const BAHRAIN_OFFICIAL_SOURCE_URL = 'https://www.iga.gov.bh/en/article/in-line-with-the-government-apps-merger-plan-islamiyat-app-services-migrated-to-the-mygov-app';
+export const BAHRAIN_OFFICIAL_SOURCE_URL = 'https://www.almajles.gov.bh/Programs/calendar/';
 
 // Built-in coordinates keep the selected Bahrain city usable in airplane mode.
 // GPS coordinates, when available, still take precedence over this table.
