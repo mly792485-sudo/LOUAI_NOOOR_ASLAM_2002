@@ -84,6 +84,7 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
   const [selectedSurah, setSelectedSurah] = useState<SurahDetail | null>(null);
   const [pendingAyah, setPendingAyah] = useState<number | null>(null);
   const [isMushafOpen, setIsMushafOpen] = useState(false);
+  const [activeQuranPanel, setActiveQuranPanel] = useState<'home' | 'mushaf' | 'ayahs' | 'tafsir' | 'audio' | 'tools'>('home');
   const [fontSize, setFontSize] = useState<number>(24);
   const [activeFontFamily, setActiveFontFamily] = useState<string>('amiri');
   const [isLoadingSurahText, setIsLoadingSurahText] = useState<boolean>(false);
@@ -106,6 +107,8 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
   });
 
   const [copiedAyahKey, setCopiedAyahKey] = useState<string | null>(null);
+  const [contextAyah, setContextAyah] = useState<{ number: number; text: string } | null>(null);
+  const ayahPressTimer = useRef<number | null>(null);
 
   // Audio Player states
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -255,6 +258,16 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
     } else {
       handleCopyAyah(surahName, ayahNum, text);
     }
+  };
+
+  const startAyahPress = (ayah: Ayah) => {
+    if (ayahPressTimer.current !== null) window.clearTimeout(ayahPressTimer.current);
+    ayahPressTimer.current = window.setTimeout(() => setContextAyah({ number: ayah.number, text: ayah.text }), 550);
+  };
+
+  const cancelAyahPress = () => {
+    if (ayahPressTimer.current !== null) window.clearTimeout(ayahPressTimer.current);
+    ayahPressTimer.current = null;
   };
 
   const handleFetchSurahTafsir = async (surahNum: number, name: string) => {
@@ -562,11 +575,35 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
 
           </div>
 
-          {/* AlMosaly-inspired reading shortcuts: reading first, tools second. */}
-          <div className="grid gap-3 sm:grid-cols-3">
+          {/* Quran hub navigation: each experience is a separate in-app section. */}
+          <nav aria-label="أقسام القرآن الكريم" className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {([
+              ['home', 'الرئيسية', 'ملخص القرآن'],
+              ['mushaf', 'المصحف الشريف', '604 صفحة'],
+              ['ayahs', 'الآيات والسور', 'فهرس وبحث'],
+              ['tafsir', 'التفسير', 'تفسير موثق'],
+              ['audio', 'الصوتيات', 'التلاوات'],
+              ['tools', 'أدوات القرآن', 'علوم وختمة'],
+            ] as const).map(([panel, title, subtitle]) => (
+              <button
+                key={panel}
+                type="button"
+                onClick={() => {
+                  setActiveQuranPanel(panel);
+                  if (panel === 'mushaf') setIsMushafOpen(true);
+                }}
+                className={`rounded-2xl border p-3 text-right transition active:scale-[.98] ${activeQuranPanel === panel ? 'border-amber-300 bg-amber-300 text-slate-950 shadow-lg' : 'border-emerald-400/20 bg-[#0b2528] text-white hover:border-emerald-300/60'}`}
+              >
+                <span className="block text-xs font-black">{title}</span>
+                <span className={`mt-1 block text-[10px] font-bold ${activeQuranPanel === panel ? 'text-slate-700' : 'text-slate-300'}`}>{subtitle}</span>
+              </button>
+            ))}
+          </nav>
+
+          {activeQuranPanel === 'home' && <div className="grid gap-3 sm:grid-cols-3">
             <button
               type="button"
-              onClick={() => setIsMushafOpen(true)}
+              onClick={() => { setActiveQuranPanel('mushaf'); setIsMushafOpen(true); }}
               className="group rounded-3xl border border-amber-300/35 bg-gradient-to-br from-amber-300 to-amber-500 p-4 text-right text-slate-950 shadow-lg transition hover:-translate-y-0.5 active:scale-[.98]"
             >
               <BookOpenCheck className="mb-3 h-6 w-6" />
@@ -592,24 +629,30 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
               <span className="block text-sm font-black">قراءة آمنة دون إنترنت</span>
               <span className="mt-1 block text-[11px] font-bold text-slate-300">النص القرآني المحلي محفوظ داخل التطبيق</span>
             </div>
-          </div>
+          </div>}
 
-          <details className="group rounded-3xl border border-emerald-500/20 bg-[#091B1F] shadow-lg">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-black text-emerald-200 [&::-webkit-details-marker]:hidden">
-              <span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-amber-300" /> أدوات التفسير والتلاوة والختمة</span>
-              <ArrowRight className="h-4 w-4 rotate-90 transition-transform group-open:-rotate-90" />
-            </summary>
-            <div className="space-y-5 border-t border-emerald-500/15 p-3 sm:p-5">
-              <QuranSciencesHub
+          {activeQuranPanel === 'mushaf' && <div className="rounded-3xl border border-amber-300/30 bg-gradient-to-br from-[#fff7df] to-[#ead7a3] p-5 text-right text-slate-900 shadow-xl">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <p className="text-xs font-bold text-amber-900">الرسم العثماني · 604 صفحة · 30 جزءاً</p>
+                <h4 className="mt-1 text-xl font-black text-emerald-950">المصحف الشريف</h4>
+                <p className="mt-2 max-w-2xl text-xs leading-6 text-slate-700">اقرأ صفحات المصحف بتصميم قريب من المصحف الورقي، مع الانتقال بين الصفحات والسور والأجزاء، الحفظ المحلي لآخر موضع، التكبير بالسحب، والقراءة النصية المحلية عند انقطاع الشبكة.</p>
+              </div>
+              <button type="button" onClick={() => setIsMushafOpen(true)} className="shrink-0 rounded-2xl bg-emerald-900 px-5 py-3 text-xs font-black text-white shadow-lg">فتح المصحف الآن</button>
+            </div>
+          </div>}
+
+          <div className="space-y-5">
+              {activeQuranPanel === 'tools' && <QuranSciencesHub
                 isEn={isEn}
                 onOpenSurah={(surahNumber) => {
                   const meta = quranMetadata.find((surah) => surah.number === surahNumber);
                   if (meta) void handleSelectSurah(meta);
                 }}
-              />
+              />}
 
               {/* Quick Specific Ayah Lookup Form */}
-              <div className="p-4 sm:p-5 bg-[#07171A] border border-emerald-500/25 rounded-3xl space-y-3">
+              <div className={`${activeQuranPanel === 'tafsir' ? '' : 'hidden'} p-4 sm:p-5 bg-[#07171A] border border-emerald-500/25 rounded-3xl space-y-3`}>
             <div className="flex items-center gap-2 text-emerald-300">
               <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
               <h4 className="text-xs sm:text-sm font-black">مستكشف آيات وتفاسير القرآن الفوري</h4>
@@ -666,7 +709,7 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
           </div>
 
           {/* Quick Reciter Audio Station (Play Any Surah with Any Sheikh) */}
-          <div className="p-4 sm:p-5 bg-gradient-to-br from-[#0B252A] to-[#040C0E] border border-amber-500/30 rounded-3xl space-y-4 shadow-xl">
+          <div className={`${activeQuranPanel === 'audio' ? '' : 'hidden'} p-4 sm:p-5 bg-gradient-to-br from-[#0B252A] to-[#040C0E] border border-amber-500/30 rounded-3xl space-y-4 shadow-xl`}>
             <div className="flex items-center justify-between gap-3 border-b border-emerald-500/20 pb-3">
               <div className="flex items-center gap-2.5">
                 <span className="p-2 bg-amber-500/20 text-amber-300 rounded-xl border border-amber-400/30">
@@ -785,10 +828,8 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
           </div>
           </div>
 
-          </details>
-
           {/* Directory Search */}
-          <div className="relative">
+          <div className={`${activeQuranPanel === 'ayahs' ? '' : 'hidden'} relative`}>
             <Search className="absolute right-3.5 top-3 w-4 h-4 text-emerald-400" />
             <input
               id="quran-search-input"
@@ -801,7 +842,7 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
           </div>
 
           {/* Vertical List of Surahs */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div className={`${activeQuranPanel === 'ayahs' ? '' : 'hidden'} grid grid-cols-1 md:grid-cols-2 gap-3`}>
             {filteredSurahs.map((surah) => {
               return (
                 <button
@@ -1206,7 +1247,14 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
                       const isBookmark = savedBookmark?.surahNumber === selectedSurah.number && savedBookmark.ayahNumber === ayah.number;
                       return (
                         <React.Fragment key={ayah.number}>
-                          <span id={`ayah-${ayah.number}`} className={`inline ${isBookmark ? 'rounded-md bg-amber-200/60 px-1 dark:bg-amber-300/15' : ''}`}>{ayah.text}</span>{' '}
+                          <span
+                            id={`ayah-${ayah.number}`}
+                            className={`inline select-text ${isBookmark ? 'rounded-md bg-amber-200/60 px-1 dark:bg-amber-300/15' : ''}`}
+                            onPointerDown={() => startAyahPress(ayah)}
+                            onPointerUp={cancelAyahPress}
+                            onPointerLeave={cancelAyahPress}
+                            onContextMenu={(event) => { event.preventDefault(); setContextAyah({ number: ayah.number, text: ayah.text }); }}
+                          >{ayah.text}</span>{' '}
                           <span className="inline-flex align-middle items-center gap-0.5 mx-1">
                             <span className="inline-flex items-center justify-center w-6 h-6 sm:w-7 sm:h-7 rounded-full border border-emerald-700/40 dark:border-amber-300/40 text-[10px] sm:text-xs font-bold text-emerald-800 dark:text-amber-200">{ayah.number}</span>
                             <button type="button" onClick={() => handleSaveBookmark(selectedSurah.number, ayah.number, selectedSurah.name)} className={`rounded-md p-1 ${isBookmark ? 'text-amber-600' : 'text-slate-500 hover:text-amber-600'}`} aria-label={`حفظ موضع سورة ${selectedSurah.name} الآية ${ayah.number}`} title="حفظ موضع القراءة"><Bookmark className="h-3 w-3" fill={isBookmark ? 'currentColor' : 'none'} /></button>
@@ -1216,6 +1264,22 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
                       );
                     })}
                   </p>
+                  {contextAyah && (
+                    <div className="mx-auto mt-5 max-w-xl rounded-2xl border border-amber-700/25 bg-amber-50 p-3 text-right text-slate-900 shadow-xl dark:border-emerald-400/25 dark:bg-emerald-950 dark:text-white">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className="text-xs font-black">خيارات الآية {contextAyah.number}</span>
+                        <button type="button" onClick={() => setContextAyah(null)} className="text-xs text-slate-500">إغلاق</button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 sm:grid-cols-6">
+                        <button type="button" onClick={() => { void handleFetchAyahTafsir(selectedSurah.number, selectedSurah.name, contextAyah.number); setContextAyah(null); }} className="rounded-xl bg-emerald-800 px-2 py-2 text-[11px] font-bold text-white">التفسير</button>
+                        <button type="button" onClick={() => { void handlePlayPause(); setContextAyah(null); }} className="rounded-xl bg-sky-600 px-2 py-2 text-[11px] font-bold text-white">استماع</button>
+                        <button type="button" onClick={() => handleToggleAyahFavorite(selectedSurah.number, contextAyah.number, contextAyah.text)} className="rounded-xl bg-amber-500 px-2 py-2 text-[11px] font-bold text-slate-950">المفضلة</button>
+                        <button type="button" onClick={() => handleSaveBookmark(selectedSurah.number, contextAyah.number, selectedSurah.name)} className="rounded-xl border border-amber-700/30 px-2 py-2 text-[11px] font-bold">علامة</button>
+                        <button type="button" onClick={() => handleCopyAyah(selectedSurah.name, contextAyah.number, contextAyah.text)} className="rounded-xl border border-amber-700/30 px-2 py-2 text-[11px] font-bold">نسخ</button>
+                        <button type="button" onClick={() => handleShareAyah(selectedSurah.name, contextAyah.number, contextAyah.text)} className="rounded-xl border border-amber-700/30 px-2 py-2 text-[11px] font-bold">مشاركة</button>
+                      </div>
+                    </div>
+                  )}
                 </>
               ) : (
                 <div className="py-8 text-center">

@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, BookOpen, List, Loader2, Minus, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, List, Loader2, Minus, Plus, RotateCcw, Search, X, Moon, Palette, Sun } from 'lucide-react';
 import { quranMetadata } from '../data/quran_metadata';
 import { fullOfflineSurahs } from '../data/quran_text_full';
 import { cacheRemoteAsset, fetchJsonWithOfflineCache, getCachedAsset } from '../utils/offlineCache';
@@ -31,6 +31,9 @@ export default function MushafPageReader({ isEn = false, onClose }: MushafPageRe
   const [transitionDirection, setTransitionDirection] = useState<'next' | 'previous'>('next');
   const [jumping, setJumping] = useState(false);
   const [showOfflineText, setShowOfflineText] = useState(false);
+  const [readerTheme, setReaderTheme] = useState<'paper' | 'night'>('paper');
+  const [autoFlip, setAutoFlip] = useState(false);
+  const [showReaderSettings, setShowReaderSettings] = useState(false);
   const touchStartX = useRef<number | null>(null);
   const pinchStartDistance = useRef<number | null>(null);
   const pinchStartZoom = useRef(1);
@@ -101,6 +104,15 @@ export default function MushafPageReader({ isEn = false, onClose }: MushafPageRe
     if (Number.isFinite(requested)) go(requested);
   };
 
+  useEffect(() => {
+    if (!autoFlip) return;
+    const timer = window.setInterval(() => {
+      setPage((current) => current >= PAGE_COUNT ? 1 : current + 1);
+      setZoomSmoothly(1);
+    }, 12000);
+    return () => window.clearInterval(timer);
+  }, [autoFlip]);
+
   const jumpToAyah = async () => {
     const verse = Math.max(1, Number.parseInt(ayah, 10) || 1);
     setJumping(true);
@@ -119,7 +131,7 @@ export default function MushafPageReader({ isEn = false, onClose }: MushafPageRe
   const surah = metadata?.chapter_id ? quranMetadata.find((item) => item.number === metadata.chapter_id) : null;
 
   return (
-    <section className="fixed inset-0 z-[1200] bg-[#0b1716] text-white flex flex-col" dir="rtl"
+    <section className={`fixed inset-0 z-[1200] flex flex-col ${readerTheme === 'paper' ? 'bg-[#e8d8b5] text-[#3b2418]' : 'bg-[#0b0b0b] text-white'}`} dir="rtl"
       onTouchStart={(event) => {
         if (event.touches.length === 2) { pinchStartDistance.current = distance(event.touches[0], event.touches[1]); pinchStartZoom.current = zoomRef.current; touchStartX.current = null; }
         else touchStartX.current = event.changedTouches[0]?.clientX ?? null;
@@ -137,22 +149,30 @@ export default function MushafPageReader({ isEn = false, onClose }: MushafPageRe
         if (Math.abs(delta) > 55) go(page + (delta < 0 ? 1 : -1));
         touchStartX.current = null;
       }}>
-      <header className="shrink-0 flex items-center justify-between gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))] pb-2 bg-emerald-950 shadow-lg">
+      <header className={`shrink-0 flex items-center justify-between gap-2 px-3 pt-[max(10px,env(safe-area-inset-top))] pb-2 shadow-lg ${readerTheme === 'paper' ? 'bg-[#6f4325] text-[#fff7df]' : 'bg-[#171717] text-white'}`}>
         <button type="button" onClick={onClose} className="p-2 rounded-xl bg-white/10" aria-label="إغلاق المصحف"><X className="w-5 h-5" /></button>
         <div className="text-center min-w-0"><p className="text-[10px] text-emerald-200 truncate">الجزء {metadata?.juz_number ?? '—'}</p><h2 className="font-black text-amber-300 text-sm sm:text-base truncate">{surah ? `سورة ${surah.name}` : 'المصحف الشريف'}</h2><p className="text-[10px] text-emerald-200 truncate">صفحة <bdi dir="ltr">{page} من {PAGE_COUNT}</bdi></p></div>
         <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setShowReaderSettings((value) => !value)} className="p-2 rounded-lg bg-white/10" aria-label="إعدادات المصحف"><Palette className="w-4 h-4" /></button>
           <button type="button" onClick={() => setZoomSmoothly(zoomRef.current + .25)} className="p-2 rounded-lg bg-white/10" aria-label="تكبير الصفحة"><Plus className="w-4 h-4" /></button>
           <button type="button" onClick={() => setZoomSmoothly(zoomRef.current - .25)} className="p-2 rounded-lg bg-white/10" aria-label="تصغير الصفحة"><Minus className="w-4 h-4" /></button>
           <button type="button" onClick={() => setZoomSmoothly(1)} className="p-2 rounded-lg bg-white/10" aria-label="إعادة حجم الصفحة"><RotateCcw className="w-4 h-4" /></button>
         </div>
       </header>
 
-      <div className="shrink-0 flex flex-wrap justify-center gap-2 px-3 py-2 bg-emerald-950/95 border-t border-white/10">
+      <div className={`shrink-0 flex flex-wrap justify-center gap-2 px-3 py-2 border-t border-white/10 ${readerTheme === 'paper' ? 'bg-[#80512e]' : 'bg-[#171717]'}`}>
         <button type="button" onClick={() => setShowPicker((value) => !value)} className="px-3 py-2 rounded-xl bg-amber-300 text-emerald-950 font-bold text-xs flex items-center gap-1"><BookOpen className="w-4 h-4" />اختيار السورة والآية</button>
         <button type="button" onClick={() => setShowDirectory((value) => !value)} className="px-3 py-2 rounded-xl bg-white/10 text-emerald-100 font-bold text-xs flex items-center gap-1"><List className="w-4 h-4" />الفهرس</button>
         <button type="button" onClick={() => go(page - 1)} disabled={page === 1} className="p-2 rounded-xl bg-white/10 disabled:opacity-30" aria-label="السابق"><ArrowRight className="w-5 h-5" /></button>
         <button type="button" onClick={() => go(page + 1)} disabled={page === PAGE_COUNT} className="p-2 rounded-xl bg-white/10 disabled:opacity-30" aria-label="التالي"><ArrowLeft className="w-5 h-5" /></button>
       </div>
+
+      {showReaderSettings && <div className={`shrink-0 flex flex-wrap items-center justify-center gap-2 border-b px-3 py-2 text-xs font-bold ${readerTheme === 'paper' ? 'border-[#b78b55] bg-[#f5e8c7]' : 'border-white/10 bg-[#222]'}`}>
+        <span className="flex items-center gap-1"><Palette className="h-4 w-4" /> مظهر المصحف:</span>
+        <button type="button" onClick={() => setReaderTheme('paper')} className={`rounded-xl px-3 py-2 ${readerTheme === 'paper' ? 'bg-[#6f4325] text-white' : 'bg-black/10'}`}><Sun className="mr-1 inline h-4 w-4" />ورقي</button>
+        <button type="button" onClick={() => setReaderTheme('night')} className={`rounded-xl px-3 py-2 ${readerTheme === 'night' ? 'bg-white text-black' : 'bg-black/10'}`}><Moon className="mr-1 inline h-4 w-4" />ليلي</button>
+        <button type="button" onClick={() => setAutoFlip((value) => !value)} className={`rounded-xl px-3 py-2 ${autoFlip ? 'bg-amber-500 text-slate-950' : 'bg-black/10'}`}>{autoFlip ? 'إيقاف التصفح التلقائي' : 'تشغيل التصفح التلقائي'}</button>
+      </div>}
 
       {showPicker && <div className="shrink-0 p-3 bg-[#102421] border-b border-amber-300/20 flex flex-wrap gap-2 items-center">
         <select value={selectedSurah} onChange={(event) => setSelectedSurah(Number(event.target.value))} className="flex-1 min-w-[170px] rounded-xl bg-white text-slate-900 p-2 text-sm" aria-label="اختيار السورة">
@@ -174,7 +194,7 @@ export default function MushafPageReader({ isEn = false, onClose }: MushafPageRe
         </div>
       </div>}
 
-      <main className="flex-1 min-h-0 overflow-auto p-2 sm:p-4 flex items-start justify-center overscroll-contain" style={{ touchAction: 'pan-y' }}>
+      <main className={`flex-1 min-h-0 overflow-auto p-2 sm:p-4 flex items-start justify-center overscroll-contain ${readerTheme === 'paper' ? 'bg-[#d6bd91]' : 'bg-[#080808]'}`} style={{ touchAction: 'pan-y' }}>
         <div key={`${page}-${transitionDirection}`} className={`relative shrink-0 flex justify-center mushaf-page-enter ${transitionDirection === 'previous' ? 'mushaf-page-previous' : ''}`} style={{ width: `${zoom * 100}%`, minWidth: zoom > 1 ? `${zoom * 100}%` : undefined, willChange: 'transform, opacity' }}>
           {loading && <div className="absolute z-10 top-4 left-1/2 -translate-x-1/2 rounded-full bg-emerald-950/90 text-white px-3 py-2"><Loader2 className="w-5 h-5 animate-spin" /></div>}
           {imageError ? <div className="w-full min-h-[78vh] rounded-lg bg-[#fffdf7] text-slate-900 text-center p-5 shadow-2xl">
@@ -196,7 +216,7 @@ export default function MushafPageReader({ isEn = false, onClose }: MushafPageRe
 
       <style>{`@keyframes mushaf-page-next { from { opacity: .55; transform: translateX(-18px); } to { opacity: 1; transform: translateX(0); } } @keyframes mushaf-page-previous { from { opacity: .55; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } } .mushaf-page-enter { animation: mushaf-page-next 180ms ease-out; } .mushaf-page-enter.mushaf-page-previous { animation-name: mushaf-page-previous; }`}</style>
 
-      <footer className="shrink-0 flex items-center justify-center gap-4 px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 bg-emerald-950"><button type="button" disabled={page === 1} onClick={() => go(page - 1)} className="p-3 rounded-2xl bg-white/10 disabled:opacity-30" aria-label="الصفحة السابقة"><ArrowRight className="w-5 h-5" /></button><div className="text-center"><span className="font-bold text-amber-300 text-lg">الصفحة <bdi dir="ltr">{page} من {PAGE_COUNT}</bdi></span><p className="text-[10px] text-emerald-200">{metadata ? `الجزء ${metadata.juz_number ?? '—'} · الحزب ${metadata.hizb_number ?? '—'}` : ''} · {Math.round(zoom * 100)}%</p></div><button type="button" disabled={page === PAGE_COUNT} onClick={() => go(page + 1)} className="p-3 rounded-2xl bg-white/10 disabled:opacity-30" aria-label="الصفحة التالية"><ArrowLeft className="w-5 h-5" /></button></footer>
+      <footer className={`shrink-0 flex items-center justify-center gap-4 px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 ${readerTheme === 'paper' ? 'bg-[#6f4325] text-[#fff7df]' : 'bg-[#171717]'}`}><button type="button" disabled={page === 1} onClick={() => go(page - 1)} className="p-3 rounded-2xl bg-white/10 disabled:opacity-30" aria-label="الصفحة السابقة"><ArrowRight className="w-5 h-5" /></button><div className="text-center"><span className="font-bold text-[#f7d98b] text-lg">الصفحة <bdi dir="ltr">{page} من {PAGE_COUNT}</bdi></span><p className="text-[10px] opacity-80">{metadata ? `الجزء ${metadata.juz_number ?? '—'} · الحزب ${metadata.hizb_number ?? '—'}` : ''} · {Math.round(zoom * 100)}%</p></div><button type="button" disabled={page === PAGE_COUNT} onClick={() => go(page + 1)} className="p-3 rounded-2xl bg-white/10 disabled:opacity-30" aria-label="الصفحة التالية"><ArrowLeft className="w-5 h-5" /></button></footer>
     </section>
   );
 }
