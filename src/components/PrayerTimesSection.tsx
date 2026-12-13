@@ -39,7 +39,7 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
   const [showWeek, setShowWeek] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [sourceType, setSourceType] = useState<'bahrain-official' | 'bahrain-method-calculation' | 'api-bahrain-gulf' | 'api' | 'cached-api' | 'local-calculation' | 'fallback'>('api');
+  const [sourceType, setSourceType] = useState<'bahrain-official' | 'bahrain-method-calculation' | 'cached-bahrain-method-calculation' | 'api-bahrain-gulf' | 'api' | 'cached-api' | 'local-calculation' | 'fallback'>('api');
   const [timeZone, setTimeZone] = useState<string | undefined>(undefined);
   const [refreshTick, setRefreshTick] = useState(0);
   const [lastUpdatedAt, setLastUpdatedAt] = useState<Date | null>(null);
@@ -121,7 +121,7 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
       } else {
         setHijriDateStr('');
       }
-      setSourceType(res.source as 'bahrain-official' | 'bahrain-method-calculation' | 'api-bahrain-gulf' | 'api' | 'cached-api' | 'local-calculation' | 'fallback');
+      setSourceType(res.source as 'bahrain-official' | 'bahrain-method-calculation' | 'cached-bahrain-method-calculation' | 'api-bahrain-gulf' | 'api' | 'cached-api' | 'local-calculation' | 'fallback');
       setTimeZone(res.timeZone);
       setLastUpdatedAt(new Date());
 
@@ -331,7 +331,7 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
           <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl border text-[10px] font-extrabold ${
             sourceType === 'bahrain-official'
               ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60'
-              : sourceType === 'bahrain-method-calculation'
+              : sourceType === 'bahrain-method-calculation' || sourceType === 'cached-bahrain-method-calculation'
                 ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800/60'
                 : sourceType === 'api-bahrain-gulf' || sourceType === 'api' || sourceType === 'cached-api'
                 ? 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/40 dark:text-sky-300 dark:border-sky-800/60'
@@ -341,8 +341,8 @@ export default function PrayerTimesSection({ settings, onUpdateSettings, onTrigg
             <span>
               {sourceType === 'bahrain-official'
                 ? (isEn ? 'Bahrain Official Calendar' : 'التقويم البحريني الرسمي')
-                : sourceType === 'bahrain-method-calculation'
-                  ? (isEn ? 'Bahrain calendar method (local estimate)' : 'منهج التقويم البحريني — حساب محلي تقريبي وليس الجدول الرسمي')
+                : sourceType === 'bahrain-method-calculation' || sourceType === 'cached-bahrain-method-calculation'
+                  ? (isEn ? (sourceType === 'cached-bahrain-method-calculation' ? 'Cached local Bahrain calculation' : 'Bahrain calendar method (local estimate)') : (sourceType === 'cached-bahrain-method-calculation' ? 'حساب بحريني محلي محفوظ — ليس الجدول الرسمي' : 'منهج التقويم البحريني — حساب محلي تقريبي وليس الجدول الرسمي'))
                 : sourceType === 'api-bahrain-gulf' || sourceType === 'api' || sourceType === 'cached-api'
                   ? (isEn ? (sourceType === 'cached-api' ? 'Cached calculation result' : sourceType === 'api-bahrain-gulf' ? 'Calculation API (not official calendar)' : 'Calculation API') : (sourceType === 'cached-api' ? 'نتيجة حساب محفوظة' : sourceType === 'api-bahrain-gulf' ? 'واجهة حساب للبحرين وليست التقويم الرسمي' : 'واجهة حساب المواقيت'))
                   : (isEn ? 'Local calculation fallback (not official calendar)' : 'حساب محلي بديل (ليس التقويم الرسمي)')}

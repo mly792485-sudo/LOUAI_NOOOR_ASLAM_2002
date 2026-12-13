@@ -56,4 +56,28 @@ if (!Object.values(bahrainResult.times).every((time) => typeof time === 'string'
   throw new Error('Bahrain methodology returned an invalid time');
 }
 
+// Both instants are on 13 December in Bahrain (UTC+3), even though the
+// second one is already the next UTC day. They must therefore resolve to the
+// same local Bahrain schedule.
+const lateBahrainDay = await getAccuratePrayerTimes('مملكة البحرين', 'المنامة', 'BahrainOfficial', new Date('2026-12-13T20:30:00Z'));
+const earlyBahrainDay = await getAccuratePrayerTimes('مملكة البحرين', 'المنامة', 'BahrainOfficial', new Date('2026-12-13T20:45:00Z'));
+if (JSON.stringify(lateBahrainDay.times) !== JSON.stringify(earlyBahrainDay.times)) {
+  throw new Error('Bahrain schedule changed across UTC midnight while the local Bahrain date stayed the same');
+}
+
+const memoryCache: Record<string, string> = {};
+(globalThis as typeof globalThis & { localStorage?: Storage }).localStorage = {
+  getItem: (key: string) => memoryCache[key] ?? null,
+  setItem: (key: string, value: string) => { memoryCache[key] = value; },
+  removeItem: (key: string) => { delete memoryCache[key]; },
+  clear: () => { for (const key of Object.keys(memoryCache)) delete memoryCache[key]; },
+  key: (index: number) => Object.keys(memoryCache)[index] ?? null,
+  get length() { return Object.keys(memoryCache).length; },
+} as Storage;
+const cachedFirst = await getAccuratePrayerTimes('مملكة البحرين', 'المنامة', 'BahrainOfficial', new Date('2026-12-14T08:00:00Z'));
+const cachedSecond = await getAccuratePrayerTimes('مملكة البحرين', 'المنامة', 'BahrainOfficial', new Date('2026-12-14T08:00:00Z'));
+if (cachedFirst.source !== 'bahrain-method-calculation' || cachedSecond.source !== 'cached-bahrain-method-calculation') {
+  throw new Error(`Bahrain local cache is not idempotent: ${cachedFirst.source} -> ${cachedSecond.source}`);
+}
+
 console.log(`Prayer validation passed: ${PRAYER_COUNTRIES.length} countries, ${cityCount} cities, qibla equations, Bahrain methodology labelling and per-prayer iqama settings OK.`);

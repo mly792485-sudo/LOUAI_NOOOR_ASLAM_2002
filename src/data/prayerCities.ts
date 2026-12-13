@@ -280,7 +280,10 @@ const COUNTRY_DEFAULT_METHODS: Record<string, number> = {
 const BAHRAIN_EAST = { latitude: 26.27, longitude: 50.68 };
 const BAHRAIN_WEST = { latitude: 26.22, longitude: 50.44 };
 const BAHRAIN_TIMEZONE_OFFSET_HOURS = 3;
-export const BAHRAIN_OFFICIAL_SOURCE_URL = 'https://www.sunniwaqf.com/online/%D8%B4%D8%A4%D9%88%D9%86%20%D8%A7%D9%84%D9%85%D8%B3%D8%A7%D8%AC%D8%AF/Prayertime';
+// Current government evidence for the adopted calendar. The former Sunni
+// Waqf daily page currently returns 404, so this URL is documentation of the
+// official reference, not a claim that the app has downloaded its daily table.
+export const BAHRAIN_OFFICIAL_SOURCE_URL = 'https://www.iga.gov.bh/en/article/in-line-with-the-government-apps-merger-plan-islamiyat-app-services-migrated-to-the-mygov-app';
 
 // Built-in coordinates keep the selected Bahrain city usable in airplane mode.
 // GPS coordinates, when available, still take precedence over this table.
@@ -426,9 +429,30 @@ const getHijriDate = (date: Date) => {
   }
 };
 
-const prayerCacheKey = (country: string, city: string, date: Date, method: string, methodId: number, coordinates?: { latitude: number; longitude: number }, highLatitudeRule = 'none') => {
-  const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local';
-  return `noor-prayer-times-v6:${country}:${city}:${formatApiDate(date)}:${deviceTimeZone}:${method}:${methodId}:${highLatitudeRule}:${coordinates ? `${coordinates.latitude.toFixed(3)},${coordinates.longitude.toFixed(3)}` : 'city'}`;
+const getTimeZoneForCountry = (countryCode: string) => ({
+  BH: 'Asia/Bahrain',
+  SA: 'Asia/Riyadh',
+  AE: 'Asia/Dubai',
+  QA: 'Asia/Qatar',
+  KW: 'Asia/Kuwait',
+  OM: 'Asia/Muscat',
+  EG: 'Africa/Cairo',
+  TR: 'Europe/Istanbul',
+} as Record<string, string>)[countryCode] || Intl.DateTimeFormat().resolvedOptions().timeZone || 'local';
+
+const getDatePartsInTimeZone = (date: Date, timeZone: string) => {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
+  const values = Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, Number(part.value)]));
+  return { year: values.year, month: values.month, day: values.day };
+};
+
+const dateInTimeZone = (date: Date, timeZone: string) => {
+  const parts = getDatePartsInTimeZone(date, timeZone);
+  return new Date(parts.year, parts.month - 1, parts.day, 12, 0, 0, 0);
+};
+
+const prayerCacheKey = (country: string, city: string, date: Date, timeZone: string, method: string, methodId: number, coordinates?: { latitude: number; longitude: number }, highLatitudeRule = 'none') => {
+  return `noor-prayer-times-v7:${country}:${city}:${formatApiDate(date)}:${timeZone}:${method}:${methodId}:${highLatitudeRule}:${coordinates ? `${coordinates.latitude.toFixed(4)},${coordinates.longitude.toFixed(4)}` : 'city'}`;
 };
 
 const readCachedPrayerTimes = (key: string) => {
@@ -529,6 +553,8 @@ export async function getAccuratePrayerTimes(
   });
   const effectiveCountryCode = knownCountry ? country.code : 'GLOBAL';
   const localCoordinates = coordinates || getBuiltInCityCoordinates(effectiveCountryCode, city.en);
+  const timeZone = getTimeZoneForCountry(effectiveCountryCode);
+  const calculationDate = dateInTimeZone(date, timeZone);
 
   // Auto selects the configured regional default. Every other method is
   // explicit and must never be silently replaced when the user travels.
@@ -536,43 +562,51 @@ export async function getAccuratePrayerTimes(
   const methodId = method === 'Auto'
     ? (COUNTRY_DEFAULT_METHODS[effectiveCountryCode] || METHOD_IDS.MWL)
     : (METHOD_IDS[method] || METHOD_IDS.MWL);
-  const cacheKey = prayerCacheKey(country.ar, city.ar, date, `${method}:${madhhab}:${JSON.stringify(offsets)}`, methodId, coordinates, highLatitudeRule);
+  const cacheKey = prayerCacheKey(country.ar, city.ar, calculationDate, timeZone, `${method}:${madhhab}:${JSON.stringify(offsets)}`, methodId, coordinates, highLatitudeRule);
   // The official calendar page publishes the Zubarah/Bahrain methodology,
   // while the daily table is not a stable public API. Apply the published
   // methodology locally, but label it as a local calculation rather than
   // claiming that it is the official daily table.
   if (useBahrainCalendarMethod) {
-    const calendarTimes = applyLocalOffsets(calculateBahrainOfficialTimes(date), offsets);
-    return {
+    const cachedCalendar = readCachedPrayerTimes(cacheKey);
+    if (cachedCalendar?.times) {
+      return { ...cachedCalendar, source: 'cached-bahrain-method-calculation' };
+    }
+    const calendarTimes = applyLocalOffsets(calculateBahrainOfficialTimes(calculationDate), offsets);
+    const result = {
       source: 'bahrain-method-calculation',
       sourceUrl: BAHRAIN_OFFICIAL_SOURCE_URL,
       country: country.ar,
       city: coordinates ? 'موقعك الحالي' : city.ar,
-      timeZone: 'Asia/Bahrain',
-      hijriDate: getHijriDate(date),
+      timeZone,
+      hijriDate: getHijriDate(calculationDate),
       times: calendarTimes,
+    };
+    writeCachedPrayerTimes(cacheKey, result);
+    return {
+      ...result,
     };
   }
   // Do not wait eight seconds for an API that cannot be reached in airplane
   // mode. The local adhan calculation is deterministic and uses the saved
   // GPS position or the built-in coordinates for supported cities.
   if (globalThis.navigator && navigator.onLine === false) {
-    const offlineTimes = calculateLocalPrayerTimes(localCoordinates, date, method, effectiveCountryCode, madhhab, highLatitudeRule, offsets);
+    const offlineTimes = calculateLocalPrayerTimes(localCoordinates, calculationDate, method, effectiveCountryCode, madhhab, highLatitudeRule, offsets);
     if (offlineTimes) {
       return {
         source: 'local-calculation',
         sourceUrl: 'local://adhan-calculation',
         country: knownCountry ? country.ar : (countryName || country.ar),
         city: coordinates ? 'موقعك الحالي' : city.ar,
-        timeZone: effectiveCountryCode === 'BH' ? 'Asia/Bahrain' : Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
-        hijriDate: getHijriDate(date),
+        timeZone,
+        hijriDate: getHijriDate(calculationDate),
         times: offlineTimes,
       };
     }
   }
 
   try {
-    const datePath = formatApiDate(date);
+    const datePath = formatApiDate(calculationDate);
     const latitudeAdjustmentMethod = highLatitudeRule === 'angleBased' ? 1 : highLatitudeRule === 'middleOfTheNight' ? 2 : highLatitudeRule === 'oneSeventh' ? 3 : 0;
     const adjustmentQuery = latitudeAdjustmentMethod ? `&latitudeAdjustmentMethod=${latitudeAdjustmentMethod}` : '';
     const endpoint = coordinates
@@ -634,8 +668,8 @@ export async function getAccuratePrayerTimes(
       sourceUrl: 'local://adhan-calculation',
       country: knownCountry ? country.ar : (countryName || country.ar),
       city: coordinates ? 'موقعك الحالي' : city.ar,
-      timeZone: effectiveCountryCode === 'BH' ? 'Asia/Bahrain' : Intl.DateTimeFormat().resolvedOptions().timeZone || undefined,
-      hijriDate: getHijriDate(date),
+      timeZone,
+      hijriDate: getHijriDate(calculationDate),
       times: localTimes,
     };
   }
