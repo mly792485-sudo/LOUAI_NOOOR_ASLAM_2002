@@ -6,7 +6,6 @@ import qiblaAvatar from './images/qibla_avatar_1787082800481.jpg';
 import khatmaAvatar from './images/khatma_avatar_1787082810149.jpg';
 import hadithAvatar from './images/hadith_avatar_1787082821281.jpg';
 import ruqyahAvatar from './images/ruqyah_avatar_1787082832436.jpg';
-import profileAvatar from './images/profile_avatar_1787082844122.jpg';
 import aiAvatar from './images/ai_avatar_1787082855885.jpg';
 import driveAvatar from './images/drive_avatar_1787082866284.jpg';
 import appLogoAvatar from './images/noor-al-islam-logo-square.png';
@@ -24,7 +23,6 @@ export const ISLAMIC_AVATARS = {
   khatma: khatmaAvatar,
   hadith: hadithAvatar,
   ruqyah: ruqyahAvatar,
-  profile: profileAvatar,
   ai: aiAvatar,
   charity: driveAvatar,
   drive: driveAvatar,

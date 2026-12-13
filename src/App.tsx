@@ -42,7 +42,6 @@ import {
   RotateCw,
   Library,
   Calculator,
-  CircleUserRound,
   ScrollText,
   UsersRound,
   History,
@@ -77,8 +76,6 @@ const DailyWorshipSection = lazy(() => import('./components/DailyWorshipSection'
 const IslamicCalendarSection = lazy(() => import('./components/IslamicCalendarSection'));
 const ZakatCalculatorSection = lazy(() => import('./components/ZakatCalculatorSection'));
 import OriginalOnboardingWizard from './components/OriginalOnboardingWizard';
-import AccountModal from './components/AccountModal';
-const ProfileSection = lazy(() => import('./components/ProfileSection'));
 const KnowledgeSection = lazy(() => import('./components/KnowledgeSection'));
 const InteractiveLearningSection = lazy(() => import('./components/InteractiveLearningSection'));
 import { getAppDistributionUrl } from './services/appDistribution';
@@ -161,7 +158,6 @@ function ModernSectionIcon({ icon, compact = false }: { icon: React.ReactNode; c
 
 export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
-  const [isAccountOpen, setIsAccountOpen] = useState<boolean>(false);
   const [isSearchFavModalOpen, setIsSearchFavModalOpen] = useState<boolean>(false);
   const [showWelcomeSplash, setShowWelcomeSplash] = useState<boolean>(() => {
     return safeStorage.getItem('noor_hide_welcome_splash') !== 'true'
@@ -1127,42 +1123,10 @@ export default function App() {
       bgLight: 'bg-emerald-500/10 text-emerald-800 border-emerald-500/20',
       component: <QuranSection isEn={isEn} />
     },
-    {
-      id: 'prophets',
-      title: isEn ? 'Prophets and Messengers' : 'قصص الأنبياء والرسل',
-      desc: isEn ? 'Verified Quranic stories with sources and lessons' : 'قصص موثقة مرتبطة بآيات القرآن ومصادرها',
-      icon: <DecorativeSectionIcon><ScrollText className="h-5 w-5" /></DecorativeSectionIcon>,
-      colorClass: 'from-emerald-700 to-cyan-700',
-      bgLight: 'bg-emerald-500/10 text-emerald-800 border-emerald-500/20',
-      component: <KnowledgeSection id="prophets" isEn={isEn} />
-    },
-    {
-      id: 'seerah',
-      title: isEn ? 'Prophetic Seerah' : 'السيرة النبوية',
-      desc: isEn ? 'A dedicated timeline of the Prophet’s life' : 'حياة النبي ﷺ وأحداث السيرة من مصادرها',
-      icon: <DecorativeSectionIcon><History className="h-5 w-5" /></DecorativeSectionIcon>,
-      colorClass: 'from-teal-700 to-emerald-700',
-      bgLight: 'bg-teal-500/10 text-teal-800 border-teal-500/20',
-      component: <KnowledgeSection id="seerah" isEn={isEn} />
-    },
-    {
-      id: 'companions',
-      title: isEn ? 'Companions and Followers' : 'الصحابة والتابعون',
-      desc: isEn ? 'Biographies and verified historical accounts' : 'تراجم الصحابة والتابعين ومواقفهم الموثقة',
-      icon: <DecorativeSectionIcon><UsersRound className="h-5 w-5" /></DecorativeSectionIcon>,
-      colorClass: 'from-amber-600 to-orange-600',
-      bgLight: 'bg-amber-500/10 text-amber-800 border-amber-500/20',
-      component: <KnowledgeSection id="companions" isEn={isEn} />
-    },
-    {
-      id: 'islamic-stories',
-      title: isEn ? 'Islamic Stories' : 'قصص إسلامية متنوعة',
-      desc: isEn ? 'Quranic stories, righteous people and Islamic history' : 'قصص القرآن والصالحين والتاريخ الإسلامي مع المصادر',
-      icon: <DecorativeSectionIcon><Landmark className="h-5 w-5" /></DecorativeSectionIcon>,
-      colorClass: 'from-indigo-600 to-purple-600',
-      bgLight: 'bg-indigo-500/10 text-indigo-800 border-indigo-500/20',
-      component: <KnowledgeSection id="islamic-stories" isEn={isEn} />
-    },
+
+
+
+
     {
       id: 'fiqh',
       title: isEn ? 'Worship and Fiqh' : 'العبادات والفقه',
@@ -1347,23 +1311,41 @@ export default function App() {
       component: <AIChatSection isEn={isEn} />
     },
     {
-      id: 'profile',
-      title: isEn ? 'Personal Account' : 'الحساب الشخصي',
-      desc: isEn ? 'Progress, favorites, khatma and personal settings' : 'المفضلة والتقدم والختمة والإنجازات الشخصية',
-      icon: <DecorativeSectionIcon><CircleUserRound className="h-5 w-5" /></DecorativeSectionIcon>,
-      colorClass: 'from-cyan-700 to-blue-700',
-      bgLight: 'bg-cyan-500/10 text-cyan-800 border-cyan-500/20',
-      component: <ProfileSection settings={settings} isEn={isEn} onNavigateSection={handleNavigateToSection} />
+      id: 'prophets',
+      title: isEn ? 'Prophets and Messengers' : 'قصص الأنبياء والرسل',
+      desc: isEn ? 'Verified Quranic stories with sources and lessons' : 'قصص موثقة مرتبطة بآيات القرآن ومصادرها',
+      icon: <DecorativeSectionIcon><ScrollText className="h-5 w-5" /></DecorativeSectionIcon>,
+      colorClass: 'from-emerald-700 to-cyan-700',
+      bgLight: 'bg-emerald-500/10 text-emerald-800 border-emerald-500/20',
+      component: <KnowledgeSection id="prophets" isEn={isEn} />
     },
     {
-      id: 'admin-dashboard',
-      title: isEn ? 'Administration Dashboard' : 'لوحة تحكم الإدارة',
-      desc: isEn ? 'Protected content management area' : 'لوحة إدارة محمية لإدارة المحتوى والمستخدمين',
-      icon: <DecorativeSectionIcon><Settings className="h-5 w-5" /></DecorativeSectionIcon>,
-      colorClass: 'from-slate-700 to-slate-900',
-      bgLight: 'bg-slate-500/10 text-slate-800 border-slate-500/20',
-      component: <KnowledgeSection id="admin-dashboard" isEn={isEn} />
-    }
+      id: 'seerah',
+      title: isEn ? 'Prophetic Seerah' : 'السيرة النبوية',
+      desc: isEn ? 'A dedicated timeline of the Prophet’s life' : 'حياة النبي ﷺ وأحداث السيرة من مصادرها',
+      icon: <DecorativeSectionIcon><History className="h-5 w-5" /></DecorativeSectionIcon>,
+      colorClass: 'from-teal-700 to-emerald-700',
+      bgLight: 'bg-teal-500/10 text-teal-800 border-teal-500/20',
+      component: <KnowledgeSection id="seerah" isEn={isEn} />
+    },
+    {
+      id: 'companions',
+      title: isEn ? 'Companions and Followers' : 'الصحابة والتابعون',
+      desc: isEn ? 'Biographies and verified historical accounts' : 'تراجم الصحابة والتابعين ومواقفهم الموثقة',
+      icon: <DecorativeSectionIcon><UsersRound className="h-5 w-5" /></DecorativeSectionIcon>,
+      colorClass: 'from-amber-600 to-orange-600',
+      bgLight: 'bg-amber-500/10 text-amber-800 border-amber-500/20',
+      component: <KnowledgeSection id="companions" isEn={isEn} />
+    },
+    {
+      id: 'islamic-stories',
+      title: isEn ? 'Islamic Stories' : 'قصص إسلامية متنوعة',
+      desc: isEn ? 'Quranic stories, righteous people and Islamic history' : 'قصص القرآن والصالحين والتاريخ الإسلامي مع المصادر',
+      icon: <DecorativeSectionIcon><Landmark className="h-5 w-5" /></DecorativeSectionIcon>,
+      colorClass: 'from-indigo-600 to-purple-600',
+      bgLight: 'bg-indigo-500/10 text-indigo-800 border-indigo-500/20',
+      component: <KnowledgeSection id="islamic-stories" isEn={isEn} />
+    },
   ], [isEn, settings, handleUpdateSettings, handleNavigateToSection]);
 
   useEffect(() => {
@@ -1430,20 +1412,7 @@ export default function App() {
             </div>
           </button>
 
-          {/* 4. Account Button */}
-          <button
-            id="account-modal-btn"
-            onClick={() => setIsAccountOpen(true)}
-            className="w-11 h-11 p-[2px] rounded-full bg-gradient-to-tr from-emerald-500 via-teal-400 to-amber-400 shadow-md transition-all active:scale-90 hover:scale-105 cursor-pointer flex items-center justify-center shrink-0"
-            title={isEn ? "Account & Login" : "الحساب وتسجيل الدخول"}
-            aria-label={isEn ? "Account" : "الحساب"}
-          >
-            <div className="w-full h-full rounded-full bg-[#061214] flex items-center justify-center">
-              <CircleUserRound className="w-[22px] h-[22px] text-[#A7F3D0]" />
-            </div>
-          </button>
-
-          {/* 5. Settings Button */}
+          {/* Settings Button */}
           <button
             id="settings-modal-btn"
             onClick={() => setIsSettingsOpen(true)}
@@ -1778,11 +1747,6 @@ export default function App() {
         onTriggerAdhanPreview={handleTriggerAdhanPreview}
       />
 
-      <AccountModal
-        isOpen={isAccountOpen}
-        onClose={() => setIsAccountOpen(false)}
-        isEn={isEn}
-      />
 
       {/* Official App Store Privacy Policy Modal */}
       <PrivacyPolicyModal

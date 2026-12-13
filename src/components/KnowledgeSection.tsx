@@ -17,7 +17,7 @@ export type KnowledgeSectionId =
   | 'names-of-allah'
   | 'afterlife'
   | 'challenges'
-  | 'admin-dashboard';
+;
 
 interface KnowledgeSectionProps {
   id: KnowledgeSectionId;
@@ -71,16 +71,7 @@ const CONTENT: Record<KnowledgeSectionId, { ar: string; en: string; introAr: str
       { title: 'الإنجازات والتقدم', description: 'نظام نقاط للتعلم والمتابعة، لا يقرر صحة العبادة ولا يقيس صلاح المستخدم.' },
     ],
   },
-  'admin-dashboard': {
-    ar: 'لوحة تحكم الإدارة', en: 'Administration Dashboard',
-    introAr: 'قسم منفصل للإدارة فقط. لن تظهر أدوات التحرير للمستخدم العادي قبل تفعيل مصادقة وصلاحيات Firebase حقيقية.', introEn: 'Admin-only section. Editing tools remain unavailable until real Firebase auth and roles are configured.',
-    protected: true,
-    cards: [
-      { title: 'إدارة المحتوى', description: 'إضافة وتعديل وحذف القصص والأحاديث والمقالات بعد ربط قاعدة البيانات والصلاحيات.' },
-      { title: 'رفع الصوتيات والإشعارات', description: 'يحتاج تخزيناً سحابياً وصلاحيات مدير واختباراً قبل نشر أي ملف للمستخدمين.' },
-      { title: 'إدارة المستخدمين والأقسام', description: 'لن يتم تفعيلها من الواجهة فقط؛ يلزم Firebase Rules وسجل تدقيق للعمليات.' },
-    ],
-  },
+
 };
 
 export default function KnowledgeSection({ id, isEn = false }: KnowledgeSectionProps) {

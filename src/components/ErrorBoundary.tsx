@@ -1,6 +1,6 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { RefreshCw, RotateCcw, AlertTriangle } from 'lucide-react';
-import { clearActiveUserData } from '../utils/safeStorage';
+import { clearAllAppData } from '../utils/safeStorage';
 
 interface Props {
   children: ReactNode;
@@ -27,7 +27,7 @@ export class ErrorBoundary extends Component<Props, State> {
 
   private handleReset = () => {
     try {
-      clearActiveUserData();
+      clearAllAppData();
     } catch (e) {
       console.error(e);
     }

@@ -14,7 +14,6 @@ export default defineConfig(() => {
         output: {
           inlineDynamicImports: false,
           manualChunks: {
-            firebase: ['firebase/app', 'firebase/auth', 'firebase/firestore'],
             motion: ['motion/react'],
           },
         },

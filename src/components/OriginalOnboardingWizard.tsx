@@ -3,7 +3,6 @@ import { Check, ChevronLeft, Globe2, LocateFixed, Loader2, MapPin, ShieldCheck, 
 import { Geolocation } from '@capacitor/geolocation';
 import { AppLanguage, AppSettings } from '../types';
 import { safeStorage } from '../utils/safeStorage';
-import EmailAuthSection from './EmailAuthSection';
 import appLogo from '../assets/images/noor-al-islam-logo-square.png';
 
 interface Props {
@@ -85,16 +84,14 @@ export default function OriginalOnboardingWizard({ settings, onComplete }: Props
       setStep(1);
     } else if (step === 1) {
       setStep(2);
-    } else if (step === 2) {
-      setStep(3);
     } else {
       finish();
     }
   };
 
   const dir = LANGUAGES.find(item => item.code === language)?.rtl ? 'rtl' : 'ltr';
-  const title = ['اختر لغة التطبيق', 'حدد موقعك', 'اختر ما يناسبك', 'مرحبًا بك في نور الإسلام'][step];
-  const subtitle = ['يمكنك تغيير اللغة لاحقًا من الإعدادات.', 'يساعدنا موقعك على حساب مواقيت الصلاة وتحديد اتجاه القبلة بدقة.', 'هذا الاختيار اختياري ولا يمنع استخدام الوظائف الأساسية.', 'استخدم التطبيق كزائر، أو أنشئ حسابًا للدخول الآمن.'][step];
+  const title = ['اختر لغة التطبيق', 'حدد موقعك', 'اختر ما يناسبك'][step];
+  const subtitle = ['يمكنك تغيير اللغة لاحقًا من الإعدادات.', 'يساعدنا موقعك على حساب مواقيت الصلاة وتحديد اتجاه القبلة بدقة.', 'هذا الاختيار اختياري ولا يمنع استخدام الوظائف الأساسية.'][step];
 
   return (
     <div className="noor-onboarding fixed inset-0 z-[100] overflow-y-auto px-3 pb-5 pt-[calc(env(safe-area-inset-top)+1.25rem)] text-slate-100 sm:px-6 sm:pt-[calc(env(safe-area-inset-top)+2rem)]" dir={dir}>
@@ -103,10 +100,10 @@ export default function OriginalOnboardingWizard({ settings, onComplete }: Props
       <div className="relative mx-auto flex min-h-[calc(100dvh-env(safe-area-inset-top)-1.25rem)] w-full max-w-[720px] flex-col rounded-[2rem] border border-emerald-300/20 bg-[#071918]/95 px-4 py-4 shadow-[0_0_80px_rgba(16,185,129,0.12)] backdrop-blur-xl sm:min-h-0 sm:px-9 sm:py-7">
         <div className="mb-3 flex items-center justify-between gap-3">
           <button type="button" onClick={() => step > 0 && setStep(step - 1)} className={`rounded-full border border-white/10 bg-white/[0.04] p-2 text-slate-300 transition hover:border-emerald-300/50 hover:bg-emerald-400/10 ${step === 0 ? 'invisible' : ''}`} aria-label="رجوع"><ChevronLeft className="h-5 w-5" /></button>
-          <div className="text-center"><div className="font-kufi text-xl font-black tracking-wide text-emerald-300">نور الإسلام</div><div className="mt-0.5 text-[11px] text-slate-400">الإعداد الأول · {step + 1} من 4</div></div>
+          <div className="text-center"><div className="font-kufi text-xl font-black tracking-wide text-emerald-300">نور الإسلام</div><div className="mt-0.5 text-[11px] text-slate-400">الإعداد الأول · {step + 1} من 3</div></div>
           <div className="w-9" />
         </div>
-        <div className="mb-5 flex gap-2">{[0, 1, 2, 3].map(item => <div key={item} className={`h-1.5 flex-1 rounded-full transition-colors ${item <= step ? 'bg-gradient-to-r from-emerald-500 to-lime-300 shadow-[0_0_12px_rgba(52,211,153,0.65)]' : 'bg-white/10'}`} />)}</div>
+        <div className="mb-5 flex gap-2">{[0, 1, 2].map(item => <div key={item} className={`h-1.5 flex-1 rounded-full transition-colors ${item <= step ? 'bg-gradient-to-r from-emerald-500 to-lime-300 shadow-[0_0_12px_rgba(52,211,153,0.65)]' : 'bg-white/10'}`} />)}</div>
         <div className="mx-auto w-full max-w-xl text-center">
           <div className="mx-auto mb-3 flex h-[84px] w-[84px] items-center justify-center rounded-full border border-amber-300/50 bg-[radial-gradient(circle_at_35%_30%,rgba(253,230,138,0.45),rgba(16,185,129,0.16)_45%,rgba(3,20,18,0.9)_72%)] p-2 shadow-[0_0_32px_rgba(250,204,21,0.25)]"><img src={appLogo} alt="شعار نور الإسلام" className="h-full w-full rounded-full object-cover" /></div>
           <h1 className="font-kufi text-[clamp(1.55rem,5vw,2.15rem)] font-black text-white">{title}</h1>
@@ -119,9 +116,7 @@ export default function OriginalOnboardingWizard({ settings, onComplete }: Props
 
         {step === 2 && <div className="mx-auto mt-6 grid w-full max-w-xl gap-3"><button type="button" onClick={() => setGender('male')} className={`flex items-center gap-3 rounded-2xl border p-5 text-start transition-all ${gender === 'male' ? 'border-emerald-300 bg-emerald-500/15 shadow-[0_0_20px_rgba(16,185,129,0.14)]' : 'border-white/15 bg-white/[0.035] hover:border-emerald-300/40'}`}><span className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-300/30 bg-emerald-900/60"><UserRound className="text-amber-200" /></span><span className="flex-1 font-kufi font-bold">مسلم</span>{gender === 'male' && <Check className="text-emerald-300" />}</button><button type="button" onClick={() => setGender('female')} className={`flex items-center gap-3 rounded-2xl border p-5 text-start transition-all ${gender === 'female' ? 'border-emerald-300 bg-emerald-500/15 shadow-[0_0_20px_rgba(16,185,129,0.14)]' : 'border-white/15 bg-white/[0.035] hover:border-emerald-300/40'}`}><span className="flex h-11 w-11 items-center justify-center rounded-full border border-amber-300/30 bg-emerald-900/60"><UserRound className="text-amber-200" /></span><span className="flex-1 font-kufi font-bold">مسلمة</span>{gender === 'female' && <Check className="text-emerald-300" />}</button><button type="button" onClick={next} className="mt-1 text-sm text-slate-400 underline underline-offset-4 hover:text-white">تخطي</button></div>}
 
-        {step === 3 && <EmailAuthSection onSuccess={() => finish()} onGuest={() => finish()} />}
-
-        {step < 3 && <button type="button" onClick={next} className="mx-auto mt-5 block w-full max-w-xl rounded-2xl border border-emerald-300/35 bg-gradient-to-r from-emerald-600 to-emerald-400 px-5 py-3.5 font-kufi font-black text-[#061011] shadow-[0_0_24px_rgba(16,185,129,0.2)] transition hover:brightness-110">متابعة</button>}
+        {step < 2 && <button type="button" onClick={next} className="mx-auto mt-5 block w-full max-w-xl rounded-2xl border border-emerald-300/35 bg-gradient-to-r from-emerald-600 to-emerald-400 px-5 py-3.5 font-kufi font-black text-[#061011] shadow-[0_0_24px_rgba(16,185,129,0.2)] transition hover:brightness-110">متابعة</button>}
       </div>
     </div>
   );
