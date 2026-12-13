@@ -35,7 +35,8 @@ import {
   SkipForward,
   RotateCcw,
   RotateCw,
-  Repeat
+  Repeat,
+  ShieldCheck
 } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { quranMetadata } from '../data/quran_metadata';
@@ -556,34 +557,59 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-amber-400 text-slate-950 font-black text-xs shadow-lg active:scale-95"
             >
               <BookOpenCheck className="w-4 h-4" />
-              <span>{isEn ? 'Open Mushaf pages' : 'فتح المصحف صفحة بصفحة'}</span>
+              <span>{isEn ? 'Open Mushaf' : 'فتح المصحف'}</span>
             </button>
 
-            {/* Saved Bookmark Banner if exists */}
-            {savedBookmark && (
-              <button
-                onClick={() => {
-                  const meta = quranMetadata.find(s => s.number === savedBookmark.surahNumber);
-                  if (meta) handleSelectSurah(meta, savedBookmark.ayahNumber);
-                }}
-                className="flex items-center gap-2 px-3.5 py-2 bg-amber-500/15 border border-amber-400/30 rounded-2xl text-xs text-amber-300 font-bold hover:bg-amber-500/25 transition-all cursor-pointer"
-              >
-                <Bookmark className="w-4 h-4 text-amber-400 fill-current" />
-                <span>آخر علامة: سورة {savedBookmark.surahName} (آية {savedBookmark.ayahNumber})</span>
-              </button>
-            )}
           </div>
 
-          <QuranSciencesHub
-            isEn={isEn}
-            onOpenSurah={(surahNumber) => {
-              const meta = quranMetadata.find((surah) => surah.number === surahNumber);
-              if (meta) void handleSelectSurah(meta);
-            }}
-          />
+          {/* AlMosaly-inspired reading shortcuts: reading first, tools second. */}
+          <div className="grid gap-3 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={() => setIsMushafOpen(true)}
+              className="group rounded-3xl border border-amber-300/35 bg-gradient-to-br from-amber-300 to-amber-500 p-4 text-right text-slate-950 shadow-lg transition hover:-translate-y-0.5 active:scale-[.98]"
+            >
+              <BookOpenCheck className="mb-3 h-6 w-6" />
+              <span className="block text-sm font-black">فتح المصحف الورقي</span>
+              <span className="mt-1 block text-[11px] font-bold text-slate-800/75">604 صفحة بالرسم العثماني</span>
+            </button>
+            <button
+              type="button"
+              disabled={!savedBookmark}
+              onClick={() => {
+                if (!savedBookmark) return;
+                const meta = quranMetadata.find((surah) => surah.number === savedBookmark.surahNumber);
+                if (meta) void handleSelectSurah(meta, savedBookmark.ayahNumber);
+              }}
+              className="rounded-3xl border border-emerald-400/25 bg-[#0b2528] p-4 text-right text-white shadow-lg transition hover:border-emerald-300/60 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Bookmark className="mb-3 h-6 w-6 text-amber-300" fill={savedBookmark ? 'currentColor' : 'none'} />
+              <span className="block text-sm font-black">متابعة القراءة</span>
+              <span className="mt-1 block text-[11px] font-bold text-slate-300">{savedBookmark ? `سورة ${savedBookmark.surahName} · الآية ${savedBookmark.ayahNumber}` : 'احفظ موضعك أثناء القراءة'}</span>
+            </button>
+            <div className="rounded-3xl border border-emerald-400/20 bg-[#0b2528] p-4 text-right text-white shadow-lg">
+              <ShieldCheck className="mb-3 h-6 w-6 text-emerald-300" />
+              <span className="block text-sm font-black">قراءة آمنة دون إنترنت</span>
+              <span className="mt-1 block text-[11px] font-bold text-slate-300">النص القرآني المحلي محفوظ داخل التطبيق</span>
+            </div>
+          </div>
 
-          {/* Quick Specific Ayah Lookup Form (OPENAI ENABLED) */}
-          <div className="p-4 sm:p-5 bg-[#091B1F] border border-emerald-500/25 rounded-3xl space-y-3">
+          <details className="group rounded-3xl border border-emerald-500/20 bg-[#091B1F] shadow-lg">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm font-black text-emerald-200 [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2"><Sparkles className="h-4 w-4 text-amber-300" /> أدوات التفسير والتلاوة والختمة</span>
+              <ArrowRight className="h-4 w-4 rotate-90 transition-transform group-open:-rotate-90" />
+            </summary>
+            <div className="space-y-5 border-t border-emerald-500/15 p-3 sm:p-5">
+              <QuranSciencesHub
+                isEn={isEn}
+                onOpenSurah={(surahNumber) => {
+                  const meta = quranMetadata.find((surah) => surah.number === surahNumber);
+                  if (meta) void handleSelectSurah(meta);
+                }}
+              />
+
+              {/* Quick Specific Ayah Lookup Form */}
+              <div className="p-4 sm:p-5 bg-[#07171A] border border-emerald-500/25 rounded-3xl space-y-3">
             <div className="flex items-center gap-2 text-emerald-300">
               <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
               <h4 className="text-xs sm:text-sm font-black">مستكشف آيات وتفاسير القرآن الفوري</h4>
@@ -757,6 +783,9 @@ export default function QuranSection({ isEn = false }: QuranSectionProps) {
               </button>
             </div>
           </div>
+          </div>
+
+          </details>
 
           {/* Directory Search */}
           <div className="relative">
